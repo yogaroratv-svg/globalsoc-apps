@@ -172,7 +172,7 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <h2 id="who">4. Who Sent It</h2>
 <table><thead><tr><th>Source (RDAP owner)</th><th>Connections</th><th>Behaviour</th></tr></thead><tbody>
 <tr><td>20.63.91[.]51 (Microsoft / Azure address space)</td><td>321</td><td>The same <code>05 02 00 02</code> greeting, 6 Nov 14:36 – 7 Nov 05:22 UTC, each connection ~0.25 s: a tight loop against one host</td></tr>
-<tr><td>95.214.53[.]196</td><td>144</td><td>A proxy checker that cycles protocols: SOCKS5 no-auth, SOCKS4a <code>httpbin.org</code>, HTTP <code>GET http://httpbin.org/get</code> and <code>CONNECT ip.cypher.rest:443</code>, 36 rounds, 2 – 11 Nov</td></tr>
+<tr><td>95.214.53[.]196</td><td>144</td><td>A proxy checker that cycles protocols: SOCKS5 no-auth, SOCKS4a <code>httpbin.org</code>, HTTP <code>GET http://httpbin.org/get</code> and <code>CONNECT ip.cypher.rest:443</code>, 36 rounds, 2 – 11 Nov. On 1 December it sent the same sequence to nginx on a different honeypot (our HTTPS lab VM), on its web ports: the checker does not care which port answers</td></tr>
 <tr><td>Palo Alto Networks scanning ranges (205.210.31.x, 198.235.24.x, 147.185.132.x)</td><td>small</td><td>The pipelined SOCKS5 + google.com + HTTP packet, and every one of the four <code>127.0.0.1:22</code> SOCKS4 requests</td></tr>
 <tr><td>The Shadowserver Foundation (65.49.x, 216.218.206.x, 199.165.159.x)</td><td>small</td><td>SOCKS4 to 34.117.59[.]81:443 and <code>CONNECT www.shadowserver.org:443</code></td></tr>
 <tr><td>103.203.57[.]5</td><td>25</td><td>Five rounds of the same five probes: SOCKS5, SOCKS4, PPTP, an empty connection and <code>GET http://clientapi.ipip.net/</code> (an IP-geolocation echo)</td></tr>
