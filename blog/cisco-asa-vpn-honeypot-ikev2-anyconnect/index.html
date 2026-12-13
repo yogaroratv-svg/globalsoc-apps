@@ -26,7 +26,7 @@
         "@type": "WebPage",
         "@id": "https://globalsoc.com.au/blog/cisco-asa-vpn-honeypot-ikev2-anyconnect/"
       },
-      "headline": "Inside the Scanners Hitting a Fake Cisco ASA VPN: 643 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted",
+      "headline": "Inside the Scanners Hitting a Fake Cisco ASA VPN: 642 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted",
       "description": "A Cisco ASA remote-access VPN honeypot that speaks WebVPN, AnyConnect aggregate-auth and real IKEv2 (it derives keys and decrypts what peers send). In 13 days: 406 IPs pulled the portal, 150 IKEv2 peers completed key exchange and only 8 sent IKE_AUTH, which we decrypted. Our CVE trigger fired twice on harmless AnyConnect probes. Tunnel-group credential guessing, and MDE + Sentinel and Splunk + CrowdStrike detections for ASA logs.",
       "datePublished": "2026-12-14",
       "author": {
@@ -63,7 +63,7 @@
         {
           "@type": "ListItem",
           "position": 3,
-          "name": "Inside the Scanners Hitting a Fake Cisco ASA VPN: 643 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted",
+          "name": "Inside the Scanners Hitting a Fake Cisco ASA VPN: 642 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted",
           "item": "https://globalsoc.com.au/blog/cisco-asa-vpn-honeypot-ikev2-anyconnect/"
         }
       ]
@@ -114,27 +114,27 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 </header>
 <main>
 <p class="meta">THREAT RESEARCH &amp; LABS · Yogesh · 14 December 2026</p>
-<h1>Inside the Scanners Hitting a Fake Cisco ASA VPN: 643 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted</h1>
+<h1>Inside the Scanners Hitting a Fake Cisco ASA VPN: 642 Portal Probes, Tunnel-Group Logins, and IKEv2 Sessions We Decrypted</h1>
 <p>A Cisco ASA remote-access VPN honeypot that speaks WebVPN, AnyConnect aggregate-auth and real IKEv2 (it derives keys and decrypts what peers send). In 13 days: 406 IPs pulled the portal, 150 IKEv2 peers completed key exchange and only 8 sent IKE_AUTH, which we decrypted. Our CVE trigger fired twice on harmless AnyConnect probes. Tunnel-group credential guessing, and MDE + Sentinel and Splunk + CrowdStrike detections for ASA logs.</p>
 <nav class="toc"><strong>Key Sections:</strong> Where the Data Came From · The Portal · AnyConnect and Our False-Positive CVE Trigger · Tunnel-Group Login Guessing · IKEv2: What the Scanners Say Once Encrypted · DTLS and ESP · Pyramid of Pain · Detections · When It Fires · IOCs</nav>
 <p class="small">Data window: 29 October 20:24 – 11 November 2026 (plus 9 stray events on 17 November), one honeypot in Azure Australia East. Part of my <a href="/blog/honeypot-detection-playbook/">honeypot detection series</a>, and the sister honeypot to the <a href="/blog/ssh-tunnel-proxy-abuse-honeypot/">SSH tunnel</a> and <a href="/blog/ssh-bots-after-login-fingerprinting/">post-login</a> posts. <span class="org orgA">Org A</span> runs Microsoft Defender for Endpoint with Microsoft Sentinel; <span class="org orgB">Org B</span> runs Splunk with CrowdStrike Falcon. Every number below was recomputed independently from the raw log by a second analyst; the queries were not run against a live tenant.</p>
 
 <h2 id="data">1. Where the Data Came From</h2>
-<p>The honeypot (20.70.188.191) pretends to be a Cisco Secure Firewall ASA running remote-access VPN. It has a tunnel group with secondary authentication configured, which is the precondition for the unauthenticated reload bug <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-76418">CVE-2026-76418</a>. Three Python processes, standard library plus <code>cryptography</code>, nothing ever executed:</p>
+<p>The honeypot (20.70.188.191) pretends to be a Cisco Secure Firewall ASA running remote-access VPN. It has a tunnel group with secondary authentication configured, which is the precondition for the unauthenticated reload bug <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-76418">CVE-2026-76418</a>. Two Python services (the ASA web/IKE listener and a separate SOCKS logger), standard library plus <code>cryptography</code>, nothing ever executed:</p>
 <table><thead><tr><th>Listener</th><th>What it emulates</th><th>Logged</th></tr></thead><tbody>
 <tr><td>tcp/443 (and 80)</td><td>WebVPN portal (<code>/+CSCOE+/logon.html</code>), AnyConnect aggregate-auth (<code>&lt;config-auth&gt;</code> XML) with tunnel groups <code>Employees</code>, <code>Contractors</code>, <code>IT-Support</code></td><td>Raw request head and body, base64</td></tr>
 <tr><td>udp/500, udp/4500</td><td>An IKEv2 responder: it negotiates a real IKE SA (Diffie-Hellman and RFC 7296 key derivation), decrypts SK/SKF payloads, plays EAP including Cisco EAP-AnyConnect, then fails authentication</td><td>Every datagram, plus every decrypted plaintext</td></tr>
 <tr><td>udp/443</td><td>DTLS stub (AnyConnect's data channel)</td><td>Datagram type</td></tr>
 <tr><td>tcp/1080</td><td>A SOCKS logger that refuses every request (a separate story, <a href="/blog/socks-1080-open-proxy-hunters/">here</a>)</td><td>First bytes</td></tr>
 </tbody></table>
-<p>Totals: 19,476 events; 19,404 from the internet (owner tests and loopback self-checks removed), from <strong>2,023 IPs</strong>. HTTP 5,842 over TLS plus 2,832 plain-HTTP requests to the TLS port, 790 UDP datagrams, 585 IKE events, 151 DTLS, 46 ESP.</p>
+<p>Totals: 19,476 events; 19,404 from the internet (owner tests and loopback self-checks removed), from <strong>2,023 IPs</strong>. HTTP 5,842 over TLS plus 2,832 plain-HTTP requests on port 80, 790 UDP datagrams, 585 IKE events, 151 DTLS, 46 ESP.</p>
 
 <h2 id="portal">2. The Portal</h2>
 <table><thead><tr><th>Path</th><th>Requests</th><th>IPs</th><th>What it tells the scanner</th></tr></thead><tbody>
-<tr><td><code>/+CSCOE+/logon.html</code></td><td>643</td><td>406</td><td>"This is an ASA WebVPN portal": the most common ASA fingerprint</td></tr>
-<tr><td><code>/+CSCOE+/win.js</code></td><td>33</td><td>24</td><td>Portal JavaScript; its contents leak the software build</td></tr>
-<tr><td><code>/+CSCOE+/cte.js</code></td><td>30</td><td>21</td><td>Same idea, second file</td></tr>
-<tr><td><code>/+CSCOL+/csvrloader.jar</code></td><td>19</td><td>16</td><td>Client-loader applet: another version tell</td></tr>
+<tr><td><code>/+CSCOE+/logon.html</code></td><td>642</td><td>406</td><td>"This is an ASA WebVPN portal": the most common ASA fingerprint</td></tr>
+<tr><td><code>/+CSCOE+/win.js</code></td><td>28</td><td>22</td><td>Portal JavaScript; its contents leak the software build</td></tr>
+<tr><td><code>/+CSCOE+/cte.js</code></td><td>25</td><td>19</td><td>Same idea, second file</td></tr>
+<tr><td><code>/+CSCOL+/csvrloader.jar</code></td><td>18</td><td>16</td><td>Client-loader applet: another version tell</td></tr>
 <tr><td><code>/+webvpn+/index.html</code> (POST)</td><td>12</td><td>3</td><td>Login form: credential guessing (section 4)</td></tr>
 </tbody></table>
 <p>Everything else was the internet's usual background noise, and none of it was ASA-specific: <code>/</code> 1,229, <code>/.env</code> 145, <code>/.git/config</code> 56, MCP endpoints 112 (<code>/mcp/</code> 33, <code>/mcp</code> 30, <code>/sse</code> 26, <code>/api/mcp</code> 23), PHPUnit <code>eval-stdin.php</code> in 37 path variants (444 requests), Citrix <code>/logon/LogonPoint/</code> 41, and SAP <code>/developmentserver/metadatauploader</code> 14. 575 requests from 13 IPs carried the User-Agent <code>libredtail-http</code>.</p>
@@ -146,13 +146,13 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <tr><td>23 different IPs, one request each</td><td>23</td><td><code>aggregate-auth-version="2"</code>, <code>&lt;version who="vpn"&gt;4.10.08029&lt;/version&gt;&lt;device-id&gt;linux-64&lt;/device-id&gt;</code></td></tr>
 <tr><td>167.71.37[.]56 and 64.227.114[.]253, <code>Go-http-client/1.1</code></td><td>1 each</td><td>Version <code>3.1.05160</code>, <code>device-type="iPhone13,1" platform-version="15.0.1" unique-id="ABCDEF1234567890"</code>, MAC <code>01:23:45:67:89:AB</code>, <code>&lt;group-select&gt;VPN&lt;/group-select&gt;</code>, <code>&lt;group-access&gt;https://20.70.188.191:443&lt;/group-access&gt;</code></td></tr>
 </tbody></table>
-<p>The last row is the interesting one. A hard-coded fake iPhone, an all-letters unique ID and a textbook placeholder MAC: this is a scanner template pretending to be AnyConnect for iOS, asking for a tunnel group called <code>VPN</code>, because that is a common real name.</p>
+<p>The last row is the interesting one. A hard-coded fake iPhone, a placeholder unique ID and a textbook placeholder MAC: this is a scanner template pretending to be AnyConnect for iOS, asking for a tunnel group called <code>VPN</code>, because that is a common real name.</p>
 <p>Our honeypot was built to emulate the CVE's effect: a malformed or unexpected aggregate-auth request makes it "reload" (it goes dark for 300 seconds). It fired three times. The first, on 29 October at 20:25:56 UTC, was my own test. The other two were these two Go probes, on 5 November at 08:39:17 and 8 November at 11:12:13 UTC. In both, the only anomaly was <code>unlisted_tunnel_group:VPN</code>: a well-formed init asking for a group the portal does not list. <strong>That is a trigger rule that is too broad, not an exploit.</strong> A real ASA would answer that request with its group list. If you write detections for CVE-2026-76418 from ASA reload events, expect the same: a crash-and-reload rule will light up on ordinary scanners unless it also checks the secondary-authentication fields.</p>
 
 <h2 id="logins">4. Tunnel-Group Login Guessing</h2>
 <p>Three sources POSTed to <code>/+webvpn+/index.html</code>, each with a different idea of how to log in:</p>
 <table><thead><tr><th>Source</th><th>When (UTC)</th><th>What it sent</th></tr></thead><tbody>
-<tr><td>77.91.71[.]3, <code>curl/8.21.0</code></td><td>10 Nov 16:46:40–16:46:44</td><td>Six username=password pairs, one per second: <code>admin</code>, <code>cisco</code>, <code>vpn</code>, <code>user</code>, <code>test</code>, <code>guest</code>. No tunnel group, so the default group</td></tr>
+<tr><td>77.91.71[.]3, <code>curl/8.21.0</code></td><td>10 Nov 16:46:40–16:46:44</td><td>Six username=password pairs, about 0.85 s apart: <code>admin</code>, <code>cisco</code>, <code>vpn</code>, <code>user</code>, <code>test</code>, <code>guest</code>. No tunnel group, so the default group</td></tr>
 <tr><td>185.136.15[.]2</td><td>10 Nov 04:12:31–04:12:35</td><td>One fixed account, <code>ILS_ANONYMOUS_USER</code> with a 14-character password (<code>BpES…_1</code>), tried against each group the portal lists: <code>group_list=Employees</code>, <code>Contractors</code>, <code>IT-Support</code>. It had come back in 8 separate hours between 3 and 11 November, including the run-up to the login</td></tr>
 <tr><td>23.31.113[.]33</td><td>10 Nov 17:57:43–17:57:45</td><td><code>username=scaner1&amp;password=scaner1</code> against each of the three groups, with <code>secondary_username=undefined&amp;secondary_password=undefined</code>: a form-filler that read the secondary-auth fields from the page and left them as JavaScript <code>undefined</code></td></tr>
 </tbody></table>
@@ -162,7 +162,7 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <p>This is the part most VPN honeypots cannot show, because they stop at the first packet. Ours completes the key exchange, so it can read what the peer sends next.</p>
 <ul>
 <li><strong>585 IKE events from 397 internet IPs</strong>. 268 were IKEv1 or a header version we do not speak. They stop there.</li>
-<li><strong>150 peers completed IKE_SA_INIT</strong> with us. Their chosen proposals: AES-CBC-256, PRF HMAC-SHA2-256, integrity HMAC-SHA2-256-128, DH group 14 (73 peers); the same with AES-128 (54); AES-256 / SHA2-384 / DH 20 (17); AES-128 / DH 31, Curve25519 (10); AES-256 / SHA2-512 / DH 20 (5). In other words, IKE_SA_INIT is a cheap, standard fingerprint: it reveals the vendor ID, supported groups and cookie behaviour, and most scanners stop once they have it.</li>
+<li><strong>150 peers completed IKE_SA_INIT</strong> with us. Their chosen proposals: AES-CBC-256, PRF HMAC-SHA2-256, integrity HMAC-SHA2-256-128, DH group 14 (73 events from 71 IPs); the same with AES-128 (54 events, 52 IPs); AES-256 / SHA2-384 / DH 20 (17); AES-128 / DH 31, Curve25519 (10); AES-256 / SHA2-512 / DH 20 (5). In other words, IKE_SA_INIT is a cheap, standard fingerprint: it reveals the vendor ID, supported groups and cookie behaviour, and most scanners stop once they have it.</li>
 <li><strong>Only 8 peers sent the next message, IKE_AUTH</strong>, encrypted under the keys we had just agreed. We decrypted all 8. They came in two shapes, 4 of each:
 <ul>
 <li><code>IDi</code> = ID_IPV4_ADDR <code>0.0.0.0</code>, then <code>SA</code>, <code>TSi</code>, <code>TSr</code>, and no AUTH payload: an initiator that wants to start EAP but has no identity to offer. Sources 134.209.78[.]188, 165.22.180[.]92, 161.35.49[.]26, 159.223.118[.]194.</li>
@@ -170,7 +170,7 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 </ul></li>
 <li><strong>No external peer ever sent an AUTH payload or an EAP response.</strong> Zero usernames, zero passwords, zero certificates.</li>
 </ul>
-<p>So even the "deep" IKE scanners stop at "this headend does remote-access EAP and will hand out config". That is enough to put the box on a target list for whoever buys the scan. All 8 are DigitalOcean addresses (RDAP), one per day at most, spread over 1, 2, 4, 5, 6, 8 (two) and 11 November. That looks like one scanner on rotating droplets, not eight actors, but that part is inference. The two fake-iPhone AnyConnect probes were also DigitalOcean.</p>
+<p>So even the "deep" IKE scanners stop at "this headend does remote-access EAP and will hand out config". That is enough to put the box on a target list for whoever buys the scan. All 8 are DigitalOcean addresses (RDAP), on seven different days (two on 8 November), spread over 1, 2, 4, 5, 6, 8 (two) and 11 November. That looks like one scanner on rotating droplets, not eight actors, but that part is inference. The two fake-iPhone AnyConnect probes were also DigitalOcean.</p>
 
 <h2 id="dtls">6. DTLS and ESP</h2>
 <p>udp/443 got 151 DTLS events: 91 were not a ClientHello at all (5.182.209[.]113 sent 24 of them), and 60 were ClientHellos we answered with a HelloVerifyRequest (41) or a handshake-failure alert (19). 46 ESP packets arrived for SPIs we never created. That is scanners sending well-formed ESP headers with random SPIs and sequence numbers to see whether anything answers.</p>
@@ -178,7 +178,7 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <h2 id="pyramid">7. Pyramid of Pain</h2>
 <table><thead><tr><th>Level</th><th>Here</th></tr></thead><tbody>
 <tr><td>IP</td><td>The 8 IKE_AUTH peers; 185.136.15[.]2, 77.91.71[.]3, 23.31.113[.]33 (WebVPN logins); 167.71.37[.]56, 64.227.114[.]253 (fake iPhone AnyConnect)</td></tr>
-<tr><td>Network artefact</td><td><code>device-id="iPhone13,1" … unique-id="ABCDEF1234567890"</code>; <code>device-id&gt;linux-64</code> with version <code>4.10.08029</code>; FQDN IDi of 16 hex characters; <code>secondary_username=undefined</code></td></tr>
+<tr><td>Network artefact</td><td><code>device-type="iPhone13,1" … unique-id="ABCDEF1234567890"</code>; <code>device-id&gt;linux-64</code> with version <code>4.10.08029</code>; FQDN IDi of 16 hex characters; <code>secondary_username=undefined</code></td></tr>
 <tr><td>Tool</td><td>IKE scanners that stop at IKE_AUTH; a WebVPN group-stuffer</td></tr>
 <tr><td>TTP</td><td>One credential across all tunnel groups; enumerating groups from the portal then logging in to each</td></tr>
 </tbody></table>
@@ -187,67 +187,68 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <p>These assume ASA syslog reaches Sentinel as <code>CommonSecurityLog</code> (CEF) or Splunk as <code>cisco:asa</code>. Message IDs: <strong>%ASA-6-113005</strong> / <strong>%ASA-6-113015</strong> (AAA user authentication rejected), <strong>%ASA-6-716039</strong> (WebVPN authentication rejected, includes the group), <strong>%ASA-5-750002</strong> (IKEv2 received IKE_INIT_SA request). Check the wording against your ASA version's syslog guide before you deploy.</p>
 
 <h3><span class="org orgA">Org A</span> A1: one user, many tunnel groups (Sentinel)</h3>
-<pre>// A1: same username rejected across >= 3 tunnel groups from one source in 1 hour
+<pre>// A1: same username rejected across &gt;= 3 tunnel groups from one source in 1 hour
 CommonSecurityLog
-| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and TimeGenerated > ago(1d)
+| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and TimeGenerated &gt; ago(1d)
 | where DeviceEventClassID in ("716039", "113015", "113005")
-| extend Group = extract(@"[Gg]roup\s*=?\s*<?([^>\s,]+)", 1, Message),
-         User  = extract(@"[Uu]ser\s*=?\s*<?([^>\s,]+)", 1, Message),
-         Src   = coalesce(SourceIP, extract(@"IP\s*=?\s*<?(\d+\.\d+\.\d+\.\d+)", 1, Message))
+| extend Group = extract(@"[Gg]roup\s*(?:=\s*|&lt;)([^&gt;\s,:]+)", 1, Message),
+         User  = extract(@"[Uu]ser\s*(?:=\s*|&lt;)([^&gt;\s,:]+)", 1, Message),
+         Src   = coalesce(SourceIP, extract(@"IP\s*(?:=\s*|&lt;)(\d+\.\d+\.\d+\.\d+)", 1, Message))
 | summarize Groups = dcount(Group), GroupList = make_set(Group, 10), Fails = count() by Src, User, bin(TimeGenerated, 1h)
-| where Groups >= 3</pre>
+| where Groups &gt;= 3</pre>
 
 <h3><span class="org orgA">Org A</span> A2: default-credential sweep against the portal</h3>
-<pre>// A2: >= 4 distinct usernames from one source inside 2 minutes, any group
+<pre>// A2: &gt;= 4 distinct usernames from one source inside 2 minutes, any group
 CommonSecurityLog
-| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and TimeGenerated > ago(1d)
+| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and TimeGenerated &gt; ago(1d)
 | where DeviceEventClassID in ("716039", "113015", "113005")
-| extend User = extract(@"[Uu]ser\s*=?\s*<?([^>\s,]+)", 1, Message), Src = SourceIP
+| extend User = extract(@"[Uu]ser\s*(?:=\s*|&lt;)([^&gt;\s,:]+)", 1, Message), Src = SourceIP
 | summarize Users = dcount(User), UserList = make_set(User, 20) by Src, bin(TimeGenerated, 2m)
-| where Users >= 4
+| where Users &gt;= 4
 | where UserList has_any ("admin", "cisco", "vpn", "test", "guest", "user", "scaner1", "ILS_ANONYMOUS_USER")</pre>
 
 <h3><span class="org orgA">Org A</span> A3: IKEv2 init from sources that never finish (scanner census)</h3>
-<pre>// A3: IKE_INIT_SA requests from internet sources with no tunnel ever established
+<pre>// A3: IKE_INIT_SA requests from internet sources with no tunnel up in the same 7 days
 let inits = CommonSecurityLog
-| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and DeviceEventClassID == "750002" and TimeGenerated > ago(7d)
-| extend Src = extract(@"Remote:(\d+\.\d+\.\d+\.\d+)", 1, Message)
+| where DeviceVendor == "Cisco" and DeviceProduct has "ASA" and DeviceEventClassID == "750002" and TimeGenerated &gt; ago(7d)
+| extend Src = extract(@"(?:Remote:\s*|IP\s*&lt;)(\d+\.\d+\.\d+\.\d+)", 1, Message)
 | summarize Inits = count(), First = min(TimeGenerated) by Src;
 let ups = CommonSecurityLog
-| where DeviceVendor == "Cisco" and DeviceEventClassID in ("750006", "722022", "113039") and TimeGenerated > ago(7d)   // SA UP / AnyConnect session start / session started
-| extend Src = coalesce(extract(@"Remote:(\d+\.\d+\.\d+\.\d+)", 1, Message), SourceIP)
+| where DeviceVendor == "Cisco" and DeviceEventClassID in ("750006", "722022", "113039") and TimeGenerated &gt; ago(7d)   // SA UP / AnyConnect session start / session started
+| extend Src = coalesce(extract(@"(?:Remote:\s*|IP\s*&lt;)(\d+\.\d+\.\d+\.\d+)", 1, Message), SourceIP)
 | distinct Src;
 inits | join kind=leftanti ups on Src | order by Inits desc</pre>
 <p>A3 is a hunting list, not an alert. Feed it into your threat-intel enrichment and expect cloud scanner ranges.</p>
 
 <h3><span class="org orgA">Org A</span> A4: the fake-iPhone AnyConnect template at the WAF or load balancer</h3>
-<pre>// A4: AnyConnect init bodies with scanner placeholders (needs body logging, e.g. App Gateway WAF in detection mode)
+<pre>// A4: AnyConnect init bodies with scanner placeholders. Needs a custom WAF rule that matches these strings,
+// because details_data_s only holds the data a rule matched, not the whole body
 AzureDiagnostics
-| where Category == "ApplicationGatewayFirewallLog" and TimeGenerated > ago(7d)
+| where Category == "ApplicationGatewayFirewallLog" and TimeGenerated &gt; ago(7d)
 | where details_data_s has_any ("ABCDEF1234567890", "censys-inspect", "01:23:45:67:89:AB")
 | project TimeGenerated, clientIp_s, requestUri_s, details_data_s</pre>
 
 <h3><span class="org orgB">Org B</span> B1: one user, many tunnel groups (Splunk)</h3>
 <pre>index=network sourcetype=cisco:asa (message_id=716039 OR message_id=113015 OR message_id=113005)
-| rex "[Gg]roup\s*=?\s*&lt;?(?&lt;group&gt;[^&gt;\s,]+)"
-| rex "[Uu]ser\s*=?\s*&lt;?(?&lt;vpn_user&gt;[^&gt;\s,]+)"
+| rex "[Gg]roup\s*(?:=\s*|&lt;)(?&lt;group&gt;[^&gt;\s,:]+)"
+| rex "[Uu]ser\s*(?:=\s*|&lt;)(?&lt;vpn_user&gt;[^&gt;\s,:]+)"
 | bin _time span=1h
 | stats dc(group) AS groups values(group) AS group_list count AS fails BY src_ip vpn_user _time
 | where groups &gt;= 3</pre>
 
 <h3><span class="org orgB">Org B</span> B2: default-credential sweep (Splunk)</h3>
 <pre>index=network sourcetype=cisco:asa (message_id=716039 OR message_id=113015 OR message_id=113005)
-| rex "[Uu]ser\s*=?\s*&lt;?(?&lt;vpn_user&gt;[^&gt;\s,]+)"
+| rex "[Uu]ser\s*(?:=\s*|&lt;)(?&lt;vpn_user&gt;[^&gt;\s,:]+)"
 | bin _time span=2m
 | stats dc(vpn_user) AS users values(vpn_user) AS user_list BY src_ip _time
 | where users &gt;= 4</pre>
 
 <h3><span class="org orgB">Org B</span> B3: IKEv2 inits that never come up (Splunk)</h3>
 <pre>index=network sourcetype=cisco:asa message_id=750002
-| rex "Remote:(?&lt;peer&gt;\d+\.\d+\.\d+\.\d+)"
+| rex "(?:Remote:\s*|IP\s*&lt;)(?&lt;peer&gt;\d+\.\d+\.\d+\.\d+)"
 | stats count AS inits min(_time) AS first BY peer
 | join type=left peer [ search index=network sourcetype=cisco:asa (message_id=750006 OR message_id=722022)
-    | rex "Remote:(?&lt;peer&gt;\d+\.\d+\.\d+\.\d+)" | stats count AS ups BY peer ]
+    | rex "(?:Remote:\s*|IP\s*&lt;)(?&lt;peer&gt;\d+\.\d+\.\d+\.\d+)" | stats count AS ups BY peer ]
 | where isnull(ups)
 | sort - inits</pre>
 <p>CrowdStrike Falcon does not run on the ASA itself, so Org B's endpoint coverage starts after the VPN. The useful pivot is the reverse one: a VPN user from B1 who later appears in <code>index=crowdstrike event_simpleName=UserLogon</code> on an internal host.</p>

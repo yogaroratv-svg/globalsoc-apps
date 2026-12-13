@@ -120,7 +120,7 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <p class="small">Data window: 2 November 15:38 – 11 November 2026 22:14 UTC, on the same Cisco ASA honeypot as the <a href="/blog/cisco-asa-vpn-honeypot-ikev2-anyconnect/">VPN post</a>. Part of my <a href="/blog/honeypot-detection-playbook/">honeypot detection series</a>. <span class="org orgA">Org A</span> runs Microsoft Defender for Endpoint with Microsoft Sentinel; <span class="org orgB">Org B</span> runs Splunk with CrowdStrike Falcon. The numbers were recomputed independently from the raw log by a second analyst; the queries were not run against a live tenant.</p>
 
 <h2 id="listener">1. The Listener</h2>
-<p>Many compromised hosts are not mined or ransomed: they are rented out as proxies. Before anyone rents a proxy they test it, so I wanted to see what those tests look like. <code>socks_hp.py</code> listens on tcp/1080 and accepts a connection. It records up to the first bytes the client sends (hex, printable ASCII, length and duration), answers with a SOCKS "refused" reply, and closes. It never opens an outbound connection, so it cannot be used as a proxy: every test failed on purpose.</p>
+<p>Many compromised hosts are not mined or ransomed: they are rented out as proxies. Before anyone rents a proxy they test it, so I wanted to see what those tests look like. <code>socks_hp.py</code> listens on tcp/1080 and accepts a connection. It records up to the first bytes the client sends (hex, printable ASCII, length and duration), answers with a refusal in the protocol it recognised (SOCKS5 <code>05 ff</code>, SOCKS4 <code>00 5b</code>, HTTP 403) or just closes, and that is all. It never opens an outbound connection, so it cannot be used as a proxy: every test failed on purpose.</p>
 
 <h2 id="arrived">2. What Arrived</h2>
 <p>841 connections from 158 internet IPs (one owner test removed).</p>
@@ -149,13 +149,13 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <tr><td><code>04 01 0016 7f000001 726f6f74 00</code></td><td>4</td><td><strong>CONNECT to 127.0.0.1:22 with user-ID <code>root</code></strong>: "can I reach your own SSH through you?"</td></tr>
 <tr><td><code>04 01 1f00 00000000 00</code></td><td>5</td><td>CONNECT to 0.0.0.0:7936: an invalid target, used to see how the server handles errors</td></tr>
 <tr><td><code>04 01 0050 00000001 00 httpbin.org 00</code></td><td>37 (+1 to :443)</td><td>SOCKS4a (IP 0.0.0.x means "resolve this name for me"): <code>httpbin.org:80</code></td></tr>
-<tr><td><code>04 01 0050 00000001 00</code></td><td>10</td><td>The same SOCKS4a request split across packets: the hostname arrived after the logger's first read</td></tr>
+<tr><td><code>04 01 0050 00000001 00</code></td><td>10</td><td>An incomplete SOCKS4a request: the client sent 9 bytes with no hostname and the server rejected it (seen in the packet capture)</td></tr>
 </tbody></table>
 <h3>HTTP</h3>
 <table><thead><tr><th>Request line</th><th>Count</th><th>What a working proxy would return</th></tr></thead><tbody>
 <tr><td><code>GET http://httpbin.org/get HTTP/1.1</code></td><td>36</td><td>JSON echoing the caller's headers and <code>origin</code> IP</td></tr>
 <tr><td><code>CONNECT ip.cypher.rest:443 HTTP/1.1</code></td><td>36</td><td>A TLS tunnel to an IP-echo service</td></tr>
-<tr><td><code>GET / HTTP/1.1</code> with <code>Host: 20.70.188.191:1080</code></td><td>24</td><td>Plain web check on the wrong port</td></tr>
+<tr><td><code>GET / HTTP/1.1</code> (21 with <code>Host: 20.70.188.191:1080</code>)</td><td>24</td><td>Plain web check on the wrong port</td></tr>
 <tr><td><code>GET http://api.ipify.org/?format=json HTTP/1.1</code></td><td>8</td><td><code>{"ip": "…"}</code></td></tr>
 <tr><td><code>CONNECT www.shadowserver.org:443 HTTP/1.1</code></td><td>8</td><td>A tunnel (research scan)</td></tr>
 <tr><td><code>GET http://azenv.net/ HTTP/1.1</code></td><td>2</td><td>A "proxy judge" page that prints every header the server received, used to grade anonymity (does the proxy add <code>X-Forwarded-For</code> or <code>Via</code>?)</td></tr>
@@ -164,21 +164,21 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <h3>Wrong protocol, right port</h3>
 <ul>
 <li><code>00 9c 00 01 1a 2b 3c 4d …</code> (6): a PPTP Start-Control-Connection-Request (length 156, magic cookie <code>0x1A2B3C4D</code>). A VPN scanner tries 1080 too.</li>
-<li><code>4f 50 54 49 4f 4e 53 20</code> = <code>OPTIONS </code> (4): RTSP or SIP options.</li>
-<li><code>16 03 01 …</code> (36): TLS ClientHellos, e.g. HTTPS scanners that try every open port.</li>
+<li><code>4f 50 54 49 4f 4e 53 20</code> = <code>OPTIONS </code> (4): option probes: 2 RTSP, 1 SIP, 1 HTTP/1.0.</li>
+<li><code>16 03 0x …</code> (36: 31 × <code>160301</code>, 3 × <code>160303</code>, 2 × <code>160300</code>): TLS ClientHellos, e.g. HTTPS scanners that try every open port.</li>
 <li>A single <code>0a</code> (9): a bare newline, the cheapest banner grab there is.</li>
 </ul>
 
 <h2 id="who">4. Who Sent It</h2>
 <table><thead><tr><th>Source (RDAP owner)</th><th>Connections</th><th>Behaviour</th></tr></thead><tbody>
-<tr><td>20.63.91[.]51 (Microsoft / Azure address space)</td><td>321</td><td>The same <code>05 02 00 02</code> greeting, 6 Nov 14:36 – 7 Nov 05:22 UTC, each connection ~0.25 s: a tight loop against one host</td></tr>
+<tr><td>20.63.91[.]51 (Microsoft / Azure address space)</td><td>321</td><td>The same <code>05 02 00 02</code> greeting, 6 Nov 14:36 – 7 Nov 05:22 UTC, median connection 0.35 s (0.20–2.31 s): a tight loop against one host</td></tr>
 <tr><td>95.214.53[.]196</td><td>144</td><td>A proxy checker that cycles protocols: SOCKS5 no-auth, SOCKS4a <code>httpbin.org</code>, HTTP <code>GET http://httpbin.org/get</code> and <code>CONNECT ip.cypher.rest:443</code>, 36 rounds, 2 – 11 Nov. On 1 December it sent the same sequence to nginx on a different honeypot (our HTTPS lab VM), on its web ports: the checker does not care which port answers</td></tr>
-<tr><td>Palo Alto Networks scanning ranges (205.210.31.x, 198.235.24.x, 147.185.132.x)</td><td>small</td><td>The pipelined SOCKS5 + google.com + HTTP packet, and every one of the four <code>127.0.0.1:22</code> SOCKS4 requests</td></tr>
+<tr><td>Palo Alto Networks scanning ranges (205.210.31.x, 198.235.24.x, 147.185.132.x)</td><td>small</td><td>5 of the 6 pipelined SOCKS5 + google.com + HTTP packets (the sixth came from 172.105.177[.]106, outside the published ranges, so it stays unattributed), and all four <code>127.0.0.1:22</code> SOCKS4 requests</td></tr>
 <tr><td>The Shadowserver Foundation (65.49.x, 216.218.206.x, 199.165.159.x)</td><td>small</td><td>SOCKS4 to 34.117.59[.]81:443 and <code>CONNECT www.shadowserver.org:443</code></td></tr>
 <tr><td>103.203.57[.]5</td><td>25</td><td>Five rounds of the same five probes: SOCKS5, SOCKS4, PPTP, an empty connection and <code>GET http://clientapi.ipip.net/</code> (an IP-geolocation echo)</td></tr>
 <tr><td>160.119.71[.]168, 192.236.202[.]11</td><td>2</td><td><code>azenv.net</code> proxy judge</td></tr>
 </tbody></table>
-<p>So the most careful probes, the pipelined one and the loopback-SSH one, came from research scanners that publish what they find. The ones you would worry about are the checkers like 95.214.53[.]196, which only want to know whether the proxy works and what IP it exits from. A box that passes that test ends up on a proxy list within hours.</p>
+<p>So the most careful probes, the pipelined one and the loopback-SSH one, came almost entirely from research scanners that publish what they find. The ones you would worry about are the checkers like 95.214.53[.]196, which only want to know whether the proxy works and what IP it exits from. A box that passes that test is what feeds the public and paid proxy lists.</p>
 
 <h2 id="why">5. Why It Matters</h2>
 <p>The <code>127.0.0.1:22</code> request is the one to remember. A proxy that forwards to its own loopback turns "SOCKS is open" into "SSH on localhost is reachable from the internet", and from there into every service bound to 127.0.0.1 (admin panels, databases, metadata relays). Our <a href="/blog/ssh-tunnel-proxy-abuse-honeypot/">SSH tunnel post</a> showed what happens once a box is used as a proxy: 42,239 outbound connections to 33,123 IPs, mostly mail credential checks and ad fraud, all coming from our IP.</p>
@@ -187,28 +187,31 @@ ul,ol{max-width:82ch}li{margin:6px 0}
 <h3><span class="org orgA">Org A</span> A1: a server that starts accepting inbound connections on proxy ports (MDE)</h3>
 <pre>// A1: something on the host is listening and accepting internet connections on proxy ports
 DeviceNetworkEvents
-| where Timestamp > ago(7d)
+| where Timestamp &gt; ago(7d)
 | where ActionType == "InboundConnectionAccepted" and LocalPort in (1080, 1081, 3128, 8888, 9050, 10808)
-| where not(ipv4_is_private(RemoteIP))
+| where RemoteIPType == "Public"
+| join kind=inner (DeviceInfo | where DeviceType == "Server" | distinct DeviceId) on DeviceId
 | summarize Conns = count(), Sources = dcount(RemoteIP), Proc = make_set(InitiatingProcessFileName, 5) by DeviceName, LocalPort, bin(Timestamp, 1h)
-| where Sources >= 5</pre>
+| where Sources &gt;= 5</pre>
 
 <h3><span class="org orgA">Org A</span> A2: the proxy-check echo: a server fetching IP-echo and proxy-judge sites</h3>
 <pre>// A2: servers talking to the sites proxy checkers use to test exit IPs
 let judges = dynamic(["httpbin.org", "api.ipify.org", "ip.cypher.rest", "azenv.net", "ipinfo.io", "ifconfig.me", "icanhazip.com", "checkip.amazonaws.com", "clientapi.ipip.net"]);
 DeviceNetworkEvents
-| where Timestamp > ago(7d)
+| where Timestamp &gt; ago(7d)
 | where RemoteUrl has_any (judges)
 | join kind=inner (DeviceInfo | where DeviceType == "Server" | distinct DeviceId) on DeviceId
 | summarize Hits = count(), Sites = make_set(RemoteUrl, 10), Procs = make_set(InitiatingProcessCommandLine, 5) by DeviceName, bin(Timestamp, 1h)
-| where Hits >= 10</pre>
+| where Hits &gt;= 10</pre>
 <p>A2 is noisy on hosts whose own scripts call <code>ifconfig.me</code>. The signal is a long-running daemon (<code>sshd</code>, <code>microsocks</code>, <code>3proxy</code>, <code>danted</code>, <code>gost</code>) making these calls on behalf of someone else.</p>
 
 <h3><span class="org orgA">Org A</span> A3: internet scanners on 1080 at the edge (Sentinel, firewall logs)</h3>
 <pre>// A3: who is testing your edge for open proxies (enrichment, not an alert)
 CommonSecurityLog
-| where TimeGenerated > ago(7d) and DestinationPort in (1080, 3128, 8080, 8888, 9050)
+| where TimeGenerated &gt; ago(7d) and DestinationPort in (1080, 3128, 8080, 8888, 9050)
 | where DeviceAction in~ ("allow", "accept", "permitted")
+| where not(ipv4_is_private(SourceIP)) and SourceIP != "127.0.0.1"   // inbound from the internet only
+| where ipv4_is_in_any_range(DestinationIP, dynamic(["&lt;your public ranges&gt;"]))
 | summarize Hits = count(), Ports = make_set(DestinationPort), Targets = dcount(DestinationIP) by SourceIP
 | order by Hits desc</pre>
 
@@ -218,8 +221,9 @@ CommonSecurityLog
    OR CommandLine="*-D 1080*" OR CommandLine="*socks5://*" OR CommandLine="*-L socks*")
 | table _time ComputerName UserName ParentBaseFileName FileName CommandLine
 
-index=crowdstrike event_simpleName=NetworkListenIP4 LPort IN (1080,1081,3128,8888,9050,10808)
-| stats values(ContextBaseFileName) AS proc dc(aid) AS hosts BY ComputerName LPort</pre>
+index=crowdstrike event_simpleName=NetworkListenIP4 LocalPort IN (1080,1081,3128,8888,9050,10808)
+| stats values(ContextProcessId) AS pid BY aid ComputerName LocalPort
+``` join pid to ProcessRollup2 (TargetProcessId) to name the process ```</pre>
 
 <h3><span class="org orgB">Org B</span> B2: proxy-judge lookups from servers (Splunk DNS)</h3>
 <pre>index=dns (query="httpbin.org" OR query="api.ipify.org" OR query="ip.cypher.rest" OR query="azenv.net" OR query="ipinfo.io" OR query="ifconfig.me" OR query="icanhazip.com")
