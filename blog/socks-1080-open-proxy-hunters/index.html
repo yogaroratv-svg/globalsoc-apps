@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who Knocks on Port 1080: 841 Open-Proxy Checks Against a SOCKS Port That Never Proxied | Global SOC</title>
+<link rel="canonical" href="https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/">
+<meta name="description" content="We put a SOCKS listener on tcp/1080 that records the first bytes of every connection and refuses everything. In 9 days, 158 IPs sent 841 connections: SOCKS5 greetings, SOCKS4/4a CONNECTs to httpbin.org and 8.8.8.8, HTTP CONNECT to IP-echo sites, PPTP and RTSP on the wrong port, and a SOCKS4 request to reach the host&#x27;s own SSH on 127.0.0.1:22. Byte-level decodes, who sent what, and detections for the day one of your servers becomes the open proxy.">
+<meta property="og:site_name" content="Global SOC">
+<meta property="og:locale" content="en_AU">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/">
+<meta property="og:title" content="Who Knocks on Port 1080: 841 Open-Proxy Checks Against a SOCKS Port That Never Proxied | Global SOC">
+<meta property="og:description" content="We put a SOCKS listener on tcp/1080 that records the first bytes of every connection and refuses everything. In 9 days, 158 IPs sent 841 connections: SOCKS5 greetings, SOCKS4/4a CONNECTs to httpbin.org and 8.8.8.8, HTTP CONNECT to IP-echo sites, PPTP and RTSP on the wrong port, and a SOCKS4 request to reach the host&#x27;s own SSH on 127.0.0.1:22. Byte-level decodes, who sent what, and detections for the day one of your servers becomes the open proxy.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Who Knocks on Port 1080: 841 Open-Proxy Checks Against a SOCKS Port That Never Proxied | Global SOC">
+<meta name="twitter:description" content="We put a SOCKS listener on tcp/1080 that records the first bytes of every connection and refuses everything. In 9 days, 158 IPs sent 841 connections: SOCKS5 greetings, SOCKS4/4a CONNECTs to httpbin.org and 8.8.8.8, HTTP CONNECT to IP-echo sites, PPTP and RTSP on the wrong port, and a SOCKS4 request to reach the host&#x27;s own SSH on 127.0.0.1:22. Byte-level decodes, who sent what, and detections for the day one of your servers becomes the open proxy.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/#article",
+      "url": "https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/"
+      },
+      "headline": "Who Knocks on Port 1080? 841 Open-Proxy Checks, Decoded Byte by Byte, Against a SOCKS Port That Never Proxied",
+      "description": "We put a SOCKS listener on tcp/1080 that records the first bytes of every connection and refuses everything. In 9 days, 158 IPs sent 841 connections: SOCKS5 greetings, SOCKS4/4a CONNECTs to httpbin.org and 8.8.8.8, HTTP CONNECT to IP-echo sites, PPTP and RTSP on the wrong port, and a SOCKS4 request to reach the host's own SSH on 127.0.0.1:22. Byte-level decodes, who sent what, and detections for the day one of your servers becomes the open proxy.",
+      "datePublished": "2026-12-14",
+      "author": {
+        "@type": "Person",
+        "name": "Yogesh"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://globalsoc.com.au/#organization",
+        "name": "Global SOC",
+        "legalName": "Global SOC Pty Ltd",
+        "url": "https://globalsoc.com.au/"
+      },
+      "isPartOf": {
+        "@id": "https://globalsoc.com.au/blog/#blog"
+      },
+      "inLanguage": "en-AU"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://globalsoc.com.au/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://globalsoc.com.au/blog/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Who Knocks on Port 1080? 841 Open-Proxy Checks, Decoded Byte by Byte, Against a SOCKS Port That Never Proxied",
+          "item": "https://globalsoc.com.au/blog/socks-1080-open-proxy-hunters/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<meta property="article:published_time" content="2026-12-14">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Yogesh">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:#142333;font:17px/1.75 system-ui,sans-serif}
+header{background:#0b2436;color:white;padding:25px max(24px,calc((100vw - 1000px)/2))}
+header a{color:#a6e3ff;text-decoration:none}
+header a:hover{text-decoration:underline}
+main{max-width:1000px;margin:auto;padding:40px 24px 80px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.15;letter-spacing:-.035em;margin:16px 0 20px}
+h2{margin-top:52px;line-height:1.3;font-size:28px;border-bottom:1px solid #d6e1e9;padding-bottom:8px}
+h3{margin-top:32px;font-size:20px}
+p{max-width:82ch;margin:16px 0}
+pre{background:#10283a;color:#e3f2fc;padding:20px;border-radius:10px;overflow:auto;font:13.5px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font-family:Consolas,monospace;background:#e9f0f5;color:#0b2436;padding:2px 6px;border-radius:4px;font-size:0.9em}
+pre code{background:transparent;color:inherit;padding:0}
+a{color:#076383}
+nav.toc{background:#e6f0f5;border-left:4px solid #087da4;padding:16px 22px;margin:24px 0}
+.meta{color:#47687c;font-size:14px;font-weight:600;letter-spacing:0.04em}
+table{width:100%;border-collapse:collapse;background:white;font-size:15px;margin:20px 0}
+td,th{padding:12px;border:1px solid #d6e1e9;text-align:left}
+th{background:#edf3f7}
+td code{overflow-wrap:anywhere}
+.alert-box{background:#f0fdf4;border-left:4px solid #16a34a;padding:16px 20px;border-radius:4px;margin:20px 0}
+.warn-box{background:#fef2f2;border-left:4px solid #dc2626;padding:16px 20px;border-radius:4px;margin:20px 0}
+@media(max-width:640px){table{font-size:12px}td,th{padding:6px}}
+.bar{fill:#087da4}.small{font-size:14px;color:#47687c}
+.org{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:6px;letter-spacing:.03em;vertical-align:1px}
+.orgA{background:#fde7d9;color:#7a2e0b}.orgB{background:#dbeafe;color:#1e3a8a}
+.kc{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:8px;background:#0b2436;color:#a6e3ff;vertical-align:3px;letter-spacing:.03em}
+ul,ol{max-width:82ch}li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><a href="/">Global SOC</a> / <a href="/blog/">Blog</a></div>
+    <div><a href="/dnsaudit/">DNS Audit</a></div>
+  </div>
+</header>
+<main>
+<p class="meta">THREAT RESEARCH &amp; LABS · Yogesh · 14 December 2026</p>
+<h1>Who Knocks on Port 1080? 841 Open-Proxy Checks, Decoded Byte by Byte, Against a SOCKS Port That Never Proxied</h1>
+<p>We put a SOCKS listener on tcp/1080 that records the first bytes of every connection and refuses everything. In 9 days, 158 IPs sent 841 connections: SOCKS5 greetings, SOCKS4/4a CONNECTs to httpbin.org and 8.8.8.8, HTTP CONNECT to IP-echo sites, PPTP and RTSP on the wrong port, and a SOCKS4 request to reach the host&#x27;s own SSH on 127.0.0.1:22. Byte-level decodes, who sent what, and detections for the day one of your servers becomes the open proxy.</p>
+<nav class="toc"><strong>Key Sections:</strong> The Listener · What Arrived · Decoding the First Bytes · Who Sent It · Why It Matters · Detections · When It Fires · IOCs</nav>
+<p class="small">Data window: 2 November 15:38 – 11 November 2026 22:14 UTC, on the same Cisco ASA honeypot as the <a href="/blog/cisco-asa-vpn-honeypot-ikev2-anyconnect/">VPN post</a>. Part of my <a href="/blog/honeypot-detection-playbook/">honeypot detection series</a>. <span class="org orgA">Org A</span> runs Microsoft Defender for Endpoint with Microsoft Sentinel; <span class="org orgB">Org B</span> runs Splunk with CrowdStrike Falcon. The numbers were recomputed independently from the raw log by a second analyst; the queries were not run against a live tenant.</p>
+
+<h2 id="listener">1. The Listener</h2>
+<p>Many compromised hosts are not mined or ransomed: they are rented out as proxies. Before anyone rents a proxy they test it, so I wanted to see what those tests look like. <code>socks_hp.py</code> listens on tcp/1080 and accepts a connection. It records up to the first bytes the client sends (hex, printable ASCII, length and duration), answers with a SOCKS "refused" reply, and closes. It never opens an outbound connection, so it cannot be used as a proxy: every test failed on purpose.</p>
+
+<h2 id="arrived">2. What Arrived</h2>
+<p>841 connections from 158 internet IPs (one owner test removed).</p>
+<table><thead><tr><th>First bytes classified as</th><th>Connections</th><th>IPs</th></tr></thead><tbody>
+<tr><td>SOCKS5 greeting</td><td>455</td><td>71</td></tr>
+<tr><td>HTTP (proxy-style or plain)</td><td>157</td><td>42</td></tr>
+<tr><td>Other protocol on the wrong port</td><td>53</td><td>10</td></tr>
+<tr><td>SOCKS4a</td><td>48</td><td>11</td></tr>
+<tr><td>Connect and send nothing</td><td>48</td><td>39</td></tr>
+<tr><td>SOCKS4</td><td>44</td><td>39</td></tr>
+<tr><td>TLS ClientHello</td><td>36</td><td>22</td></tr>
+</tbody></table>
+
+<h2 id="decode">3. Decoding the First Bytes</h2>
+<h3>SOCKS5 greetings</h3>
+<table><thead><tr><th>Hex</th><th>Count</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>05 02 00 02</code></td><td>338</td><td>Version 5, 2 methods offered: 0x00 no-auth and 0x02 username/password. The client would accept either.</td></tr>
+<tr><td><code>05 01 00</code></td><td>88</td><td>Version 5, 1 method: no-auth only. The pure "is this open?" check.</td></tr>
+<tr><td><code>05 09 00 01 02 03 05 06 07 08 09</code></td><td>21</td><td>9 methods, including GSSAPI (0x01) and reserved/IANA values: a fingerprint of which methods the server picks</td></tr>
+<tr><td><code>05 04 00 01 02 80 | 05 01 00 03 0a google.com 00 50 | GET / HTTP/1.0</code></td><td>6</td><td>Greeting offering 4 methods (none, GSSAPI, user/pass, private 0x80), then CONNECT to <code>google.com:80</code> (address type 0x03 = domain, length 0x0a) <em>and</em> the HTTP request, all pipelined in one packet without waiting for replies</td></tr>
+</tbody></table>
+<h3>SOCKS4 and SOCKS4a</h3>
+<table><thead><tr><th>Hex</th><th>Count</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>04 01 0050 08080808 00</code></td><td>22</td><td>SOCKS4 CONNECT to 8.8.8[.]8:80</td></tr>
+<tr><td><code>04 01 01bb 22753b51 00</code></td><td>8</td><td>CONNECT to 34.117.59[.]81:443 (a Google Cloud address)</td></tr>
+<tr><td><code>04 01 0016 7f000001 726f6f74 00</code></td><td>4</td><td><strong>CONNECT to 127.0.0.1:22 with user-ID <code>root</code></strong>: "can I reach your own SSH through you?"</td></tr>
+<tr><td><code>04 01 1f00 00000000 00</code></td><td>5</td><td>CONNECT to 0.0.0.0:7936: an invalid target, used to see how the server handles errors</td></tr>
+<tr><td><code>04 01 0050 00000001 00 httpbin.org 00</code></td><td>37 (+1 to :443)</td><td>SOCKS4a (IP 0.0.0.x means "resolve this name for me"): <code>httpbin.org:80</code></td></tr>
+<tr><td><code>04 01 0050 00000001 00</code></td><td>10</td><td>The same SOCKS4a request split across packets: the hostname arrived after the logger's first read</td></tr>
+</tbody></table>
+<h3>HTTP</h3>
+<table><thead><tr><th>Request line</th><th>Count</th><th>What a working proxy would return</th></tr></thead><tbody>
+<tr><td><code>GET http://httpbin.org/get HTTP/1.1</code></td><td>36</td><td>JSON echoing the caller's headers and <code>origin</code> IP</td></tr>
+<tr><td><code>CONNECT ip.cypher.rest:443 HTTP/1.1</code></td><td>36</td><td>A TLS tunnel to an IP-echo service</td></tr>
+<tr><td><code>GET / HTTP/1.1</code> with <code>Host: 20.70.188.191:1080</code></td><td>24</td><td>Plain web check on the wrong port</td></tr>
+<tr><td><code>GET http://api.ipify.org/?format=json HTTP/1.1</code></td><td>8</td><td><code>{"ip": "…"}</code></td></tr>
+<tr><td><code>CONNECT www.shadowserver.org:443 HTTP/1.1</code></td><td>8</td><td>A tunnel (research scan)</td></tr>
+<tr><td><code>GET http://azenv.net/ HTTP/1.1</code></td><td>2</td><td>A "proxy judge" page that prints every header the server received, used to grade anonymity (does the proxy add <code>X-Forwarded-For</code> or <code>Via</code>?)</td></tr>
+<tr><td><code>GET /.env…</code> (146.190.65[.]167)</td><td>19</td><td>Not a proxy check: a secrets scanner trying every port</td></tr>
+</tbody></table>
+<h3>Wrong protocol, right port</h3>
+<ul>
+<li><code>00 9c 00 01 1a 2b 3c 4d …</code> (6): a PPTP Start-Control-Connection-Request (length 156, magic cookie <code>0x1A2B3C4D</code>). A VPN scanner tries 1080 too.</li>
+<li><code>4f 50 54 49 4f 4e 53 20</code> = <code>OPTIONS </code> (4): RTSP or SIP options.</li>
+<li><code>16 03 01 …</code> (36): TLS ClientHellos, e.g. HTTPS scanners that try every open port.</li>
+<li>A single <code>0a</code> (9): a bare newline, the cheapest banner grab there is.</li>
+</ul>
+
+<h2 id="who">4. Who Sent It</h2>
+<table><thead><tr><th>Source (RDAP owner)</th><th>Connections</th><th>Behaviour</th></tr></thead><tbody>
+<tr><td>20.63.91[.]51 (Microsoft / Azure address space)</td><td>321</td><td>The same <code>05 02 00 02</code> greeting, 6 Nov 14:36 – 7 Nov 05:22 UTC, each connection ~0.25 s: a tight loop against one host</td></tr>
+<tr><td>95.214.53[.]196</td><td>144</td><td>A proxy checker that cycles protocols: SOCKS5 no-auth, SOCKS4a <code>httpbin.org</code>, HTTP <code>GET http://httpbin.org/get</code> and <code>CONNECT ip.cypher.rest:443</code>, 36 rounds, 2 – 11 Nov</td></tr>
+<tr><td>Palo Alto Networks scanning ranges (205.210.31.x, 198.235.24.x, 147.185.132.x)</td><td>small</td><td>The pipelined SOCKS5 + google.com + HTTP packet, and every one of the four <code>127.0.0.1:22</code> SOCKS4 requests</td></tr>
+<tr><td>The Shadowserver Foundation (65.49.x, 216.218.206.x, 199.165.159.x)</td><td>small</td><td>SOCKS4 to 34.117.59[.]81:443 and <code>CONNECT www.shadowserver.org:443</code></td></tr>
+<tr><td>103.203.57[.]5</td><td>25</td><td>Five rounds of the same five probes: SOCKS5, SOCKS4, PPTP, an empty connection and <code>GET http://clientapi.ipip.net/</code> (an IP-geolocation echo)</td></tr>
+<tr><td>160.119.71[.]168, 192.236.202[.]11</td><td>2</td><td><code>azenv.net</code> proxy judge</td></tr>
+</tbody></table>
+<p>So the most careful probes, the pipelined one and the loopback-SSH one, came from research scanners that publish what they find. The ones you would worry about are the checkers like 95.214.53[.]196, which only want to know whether the proxy works and what IP it exits from. A box that passes that test ends up on a proxy list within hours.</p>
+
+<h2 id="why">5. Why It Matters</h2>
+<p>The <code>127.0.0.1:22</code> request is the one to remember. A proxy that forwards to its own loopback turns "SOCKS is open" into "SSH on localhost is reachable from the internet", and from there into every service bound to 127.0.0.1 (admin panels, databases, metadata relays). Our <a href="/blog/ssh-tunnel-proxy-abuse-honeypot/">SSH tunnel post</a> showed what happens once a box is used as a proxy: 42,239 outbound connections to 33,123 IPs, mostly mail credential checks and ad fraud, all coming from our IP.</p>
+
+<h2 id="detect">6. Detections</h2>
+<h3><span class="org orgA">Org A</span> A1: a server that starts accepting inbound connections on proxy ports (MDE)</h3>
+<pre>// A1: something on the host is listening and accepting internet connections on proxy ports
+DeviceNetworkEvents
+| where Timestamp > ago(7d)
+| where ActionType == "InboundConnectionAccepted" and LocalPort in (1080, 1081, 3128, 8888, 9050, 10808)
+| where not(ipv4_is_private(RemoteIP))
+| summarize Conns = count(), Sources = dcount(RemoteIP), Proc = make_set(InitiatingProcessFileName, 5) by DeviceName, LocalPort, bin(Timestamp, 1h)
+| where Sources >= 5</pre>
+
+<h3><span class="org orgA">Org A</span> A2: the proxy-check echo: a server fetching IP-echo and proxy-judge sites</h3>
+<pre>// A2: servers talking to the sites proxy checkers use to test exit IPs
+let judges = dynamic(["httpbin.org", "api.ipify.org", "ip.cypher.rest", "azenv.net", "ipinfo.io", "ifconfig.me", "icanhazip.com", "checkip.amazonaws.com", "clientapi.ipip.net"]);
+DeviceNetworkEvents
+| where Timestamp > ago(7d)
+| where RemoteUrl has_any (judges)
+| join kind=inner (DeviceInfo | where DeviceType == "Server" | distinct DeviceId) on DeviceId
+| summarize Hits = count(), Sites = make_set(RemoteUrl, 10), Procs = make_set(InitiatingProcessCommandLine, 5) by DeviceName, bin(Timestamp, 1h)
+| where Hits >= 10</pre>
+<p>A2 is noisy on hosts whose own scripts call <code>ifconfig.me</code>. The signal is a long-running daemon (<code>sshd</code>, <code>microsocks</code>, <code>3proxy</code>, <code>danted</code>, <code>gost</code>) making these calls on behalf of someone else.</p>
+
+<h3><span class="org orgA">Org A</span> A3: internet scanners on 1080 at the edge (Sentinel, firewall logs)</h3>
+<pre>// A3: who is testing your edge for open proxies (enrichment, not an alert)
+CommonSecurityLog
+| where TimeGenerated > ago(7d) and DestinationPort in (1080, 3128, 8080, 8888, 9050)
+| where DeviceAction in~ ("allow", "accept", "permitted")
+| summarize Hits = count(), Ports = make_set(DestinationPort), Targets = dcount(DestinationIP) by SourceIP
+| order by Hits desc</pre>
+
+<h3><span class="org orgB">Org B</span> B1: proxy daemons and listeners on Linux (CrowdStrike Falcon)</h3>
+<pre>index=crowdstrike event_simpleName=ProcessRollup2 event_platform=Lin
+  (FileName IN ("microsocks","3proxy","danted","sockd","gost","ss-server","tinyproxy","glider","frps","frpc")
+   OR CommandLine="*-D 1080*" OR CommandLine="*socks5://*" OR CommandLine="*-L socks*")
+| table _time ComputerName UserName ParentBaseFileName FileName CommandLine
+
+index=crowdstrike event_simpleName=NetworkListenIP4 LPort IN (1080,1081,3128,8888,9050,10808)
+| stats values(ContextBaseFileName) AS proc dc(aid) AS hosts BY ComputerName LPort</pre>
+
+<h3><span class="org orgB">Org B</span> B2: proxy-judge lookups from servers (Splunk DNS)</h3>
+<pre>index=dns (query="httpbin.org" OR query="api.ipify.org" OR query="ip.cypher.rest" OR query="azenv.net" OR query="ipinfo.io" OR query="ifconfig.me" OR query="icanhazip.com")
+| lookup server_inventory ip AS src_ip OUTPUT role
+| where role="server"
+| bin _time span=1h
+| stats count AS lookups values(query) AS sites BY src_ip _time
+| where lookups &gt;= 10</pre>
+
+<h3><span class="org orgB">Org B</span> B3: loopback through a proxy (Zeek)</h3>
+<pre>index=network sourcetype=zeek:socks
+| where request_host="127.0.0.1" OR like(request_host,"127.%") OR request_name="localhost"
+| table _time id_orig_h id_resp_h request_host request_name request_p status</pre>
+
+<h2 id="respond">7. When It Fires</h2>
+<ol>
+<li><strong>A1/B1</strong>: find what owns the port (<code>ss -ltnp 'sport = :1080'</code>) and how it got there. A SOCKS daemon you did not install is a compromise, not a misconfiguration. An SSH <code>-D</code> dynamic forward run by a user is a policy breach that looks exactly like one.</li>
+<li><strong>A2/B2</strong> with A1/B1 on the same host: the box has passed the checker test and is probably listed. Block egress for the process now; expect traffic from many IPs.</li>
+<li><strong>B3</strong>: anyone asking a proxy for 127.0.0.1 is testing for a pivot. If your proxy answered, check what listens on loopback on that host.</li>
+</ol>
+
+<h2 id="iocs">8. IOCs</h2>
+<table><thead><tr><th>Type</th><th>Value</th><th>Context</th></tr></thead><tbody>
+<tr><td>IP</td><td>95.214.53[.]196</td><td>Multi-protocol proxy checker (httpbin / ip.cypher.rest)</td></tr>
+<tr><td>IP</td><td>20.63.91[.]51</td><td>321 SOCKS5 greetings in 15 h</td></tr>
+<tr><td>IP</td><td>103.203.57[.]5</td><td>SOCKS5 / SOCKS4 / PPTP / ipip.net rotation</td></tr>
+<tr><td>IP</td><td>160.119.71[.]168, 192.236.202[.]11</td><td><code>azenv.net</code> proxy judge</td></tr>
+<tr><td>IP</td><td>146.190.65[.]167</td><td><code>.env</code> requests on 1080</td></tr>
+<tr><td>Domain</td><td><code>ip.cypher[.]rest</code>, <code>azenv[.]net</code>, <code>httpbin[.]org</code>, <code>api.ipify[.]org</code></td><td>IP-echo and proxy-judge sites used by checkers (legitimate services, not malicious themselves)</td></tr>
+<tr><td>Bytes</td><td><code>05 02 00 02</code>, <code>05 01 00</code>, <code>04 01 00 16 7f 00 00 01</code></td><td>SOCKS5 greetings; SOCKS4 CONNECT 127.0.0.1:22</td></tr>
+</tbody></table>
+<aside aria-label="Work with Global SOC" style="margin:40px 0 20px;padding:24px;border:1px solid #c8dce7;border-radius:12px;background:#e6f0f5;color:#142333"><h2 style="margin:0 0 12px">Have a project or security question?</h2><p>Talk to our Glen Waverley, Melbourne team about secure apps, DNS or email security.</p><a href="/#contact">Discuss your project with Global SOC &rarr;</a></aside></main>
+<footer>
+  <div style="max-width:1000px;margin:auto;padding:20px 24px;border-top:1px solid #d6e1e9;font-size:14px;color:#47687c;">
+    © 2026 Global SOC Pty Ltd · <a href="/privacy.html">Privacy Policy</a>
+  </div>
+</footer>
+<script src="https://globalsoc.com.au/v.js" defer></script>
+</body>
+</html>
