@@ -240,7 +240,7 @@ index=crowdstrike event_simpleName=NetworkListenIP4 LocalPort IN (1080,1081,3128
 
 <h2 id="respond">7. When It Fires</h2>
 <ol>
-<li><strong>A1/B1</strong>: find what owns the port (<code>ss -ltnp 'sport = :1080'</code>) and how it got there. A SOCKS daemon you did not install is a compromise, not a misconfiguration. An SSH <code>-D</code> dynamic forward run by a user is a policy breach that looks exactly like one.</li>
+<li><strong>A1/B1</strong>: find what owns the port (<code>ss -ltnp 'sport = :1080'</code>) and how it got there. Treat a SOCKS daemon you did not install as a compromise until proven otherwise. An SSH <code>-D</code> dynamic forward run by a user is a policy breach that looks exactly like one.</li>
 <li><strong>A2/B2</strong> with A1/B1 on the same host: the box has passed the checker test and is probably listed. Block egress for the process now; expect traffic from many IPs.</li>
 <li><strong>B3</strong>: anyone asking a proxy for 127.0.0.1 is testing for a pivot. If your proxy answered, check what listens on loopback on that host.</li>
 </ol>
