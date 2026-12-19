@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gambling-API Origin Hunters: One Go Scanner, 16 Borrowed Hostnames, Two Honeypots | Global SOC</title>
+<link rel="canonical" href="https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/">
+<meta name="description" content="Three China Mobile IPs ran the same scripted sequence against two of my honeypots in 12 minutes: 17 entries, each sent over HTTP and HTTPS, naming betting, lottery and wallet hostnames in the Host header and TLS SNI and calling app-specific API paths. Here is every probe, the raw request bytes, the post-quantum Go ClientHello behind the fake Chrome UA, and what the scanner was actually looking for.">
+<meta property="og:site_name" content="Global SOC">
+<meta property="og:locale" content="en_AU">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/">
+<meta property="og:title" content="Gambling-API Origin Hunters: One Go Scanner, 16 Borrowed Hostnames, Two Honeypots | Global SOC">
+<meta property="og:description" content="Three China Mobile IPs ran the same scripted sequence against two of my honeypots in 12 minutes: 17 entries, each sent over HTTP and HTTPS, naming betting, lottery and wallet hostnames in the Host header and TLS SNI and calling app-specific API paths. Here is every probe, the raw request bytes, the post-quantum Go ClientHello behind the fake Chrome UA, and what the scanner was actually looking for.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Gambling-API Origin Hunters: One Go Scanner, 16 Borrowed Hostnames, Two Honeypots | Global SOC">
+<meta name="twitter:description" content="Three China Mobile IPs ran the same scripted sequence against two of my honeypots in 12 minutes: 17 entries, each sent over HTTP and HTTPS, naming betting, lottery and wallet hostnames in the Host header and TLS SNI and calling app-specific API paths. Here is every probe, the raw request bytes, the post-quantum Go ClientHello behind the fake Chrome UA, and what the scanner was actually looking for.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/#article",
+      "url": "https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/"
+      },
+      "headline": "The Scanner That Asked My Honeypot If It Was a Casino: Byte-Level Teardown of a Gambling-API Origin Hunter",
+      "description": "Three China Mobile IPs ran the same scripted sequence against two of my honeypots in 12 minutes: 17 entries, each sent over HTTP and HTTPS, naming betting, lottery and wallet hostnames in the Host header and TLS SNI and calling app-specific API paths. Here is every probe, the raw request bytes, the post-quantum Go ClientHello behind the fake Chrome UA, and what the scanner was actually looking for.",
+      "datePublished": "2026-12-19",
+      "author": {
+        "@type": "Person",
+        "name": "Yogesh"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://globalsoc.com.au/#organization",
+        "name": "Global SOC",
+        "legalName": "Global SOC Pty Ltd",
+        "url": "https://globalsoc.com.au/"
+      },
+      "isPartOf": {
+        "@id": "https://globalsoc.com.au/blog/#blog"
+      },
+      "inLanguage": "en-AU"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://globalsoc.com.au/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://globalsoc.com.au/blog/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "The Scanner That Asked My Honeypot If It Was a Casino: Byte-Level Teardown of a Gambling-API Origin Hunter",
+          "item": "https://globalsoc.com.au/blog/gambling-api-origin-hunters-sni-probing/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<meta property="article:published_time" content="2026-12-19">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Yogesh">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:#142333;font:17px/1.75 system-ui,sans-serif}
+header{background:#0b2436;color:white;padding:25px max(24px,calc((100vw - 1000px)/2))}
+header a{color:#a6e3ff;text-decoration:none}
+header a:hover{text-decoration:underline}
+main{max-width:1000px;margin:auto;padding:40px 24px 80px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.15;letter-spacing:-.035em;margin:16px 0 20px}
+h2{margin-top:52px;line-height:1.3;font-size:28px;border-bottom:1px solid #d6e1e9;padding-bottom:8px}
+h3{margin-top:32px;font-size:20px}
+p{max-width:82ch;margin:16px 0}
+pre{background:#10283a;color:#e3f2fc;padding:20px;border-radius:10px;overflow:auto;font:13.5px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font-family:Consolas,monospace;background:#e9f0f5;color:#0b2436;padding:2px 6px;border-radius:4px;font-size:0.9em}
+pre code{background:transparent;color:inherit;padding:0}
+a{color:#076383}
+nav.toc{background:#e6f0f5;border-left:4px solid #087da4;padding:16px 22px;margin:24px 0}
+.meta{color:#47687c;font-size:14px;font-weight:600;letter-spacing:0.04em}
+table{width:100%;border-collapse:collapse;background:white;font-size:15px;margin:20px 0}
+td,th{padding:12px;border:1px solid #d6e1e9;text-align:left}
+th{background:#edf3f7}
+td code{overflow-wrap:anywhere}
+.alert-box{background:#f0fdf4;border-left:4px solid #16a34a;padding:16px 20px;border-radius:4px;margin:20px 0}
+.warn-box{background:#fef2f2;border-left:4px solid #dc2626;padding:16px 20px;border-radius:4px;margin:20px 0}
+@media(max-width:640px){table{font-size:12px}td,th{padding:6px}}
+.bar{fill:#087da4}.small{font-size:14px;color:#47687c}
+.org{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:6px;letter-spacing:.03em;vertical-align:1px}
+.orgA{background:#fde7d9;color:#7a2e0b}.orgB{background:#dbeafe;color:#1e3a8a}
+.kc{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:8px;background:#0b2436;color:#a6e3ff;vertical-align:3px;letter-spacing:.03em}
+ul,ol{max-width:82ch}li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><a href="/">Global SOC</a> / <a href="/blog/">Blog</a></div>
+    <div><a href="/dnsaudit/">DNS Audit</a></div>
+  </div>
+</header>
+<main>
+<p class="meta">THREAT RESEARCH &amp; LABS · Yogesh · 19 December 2026</p>
+<h1>The Scanner That Asked My Honeypot If It Was a Casino: Byte-Level Teardown of a Gambling-API Origin Hunter</h1>
+<p>Three China Mobile IPs ran the same scripted sequence against two of my honeypots in 12 minutes: 17 entries, each sent over HTTP and HTTPS, naming betting, lottery and wallet hostnames in the Host header and TLS SNI and calling app-specific API paths. Here is every probe, the raw request bytes, the post-quantum Go ClientHello behind the fake Chrome UA, and what the scanner was actually looking for.</p>
+<nav class="toc"><strong>Key Sections:</strong> About This Research · What Arrived · The Script, Probe by Probe · The Request, Byte by Byte · The TLS ClientHello · The TCP SYN · One Job, Three Workers · What They Were Hunting · Detection · Limits · IOCs</nav>
+<p class="small">Research and writing: <strong>Yogesh</strong>, security engineer at Global SOC. I built and ran these honeypots myself on my own Azure subscription in October–December 2026. Data: the request log, payload store and full packet captures of two of my honeypots, <code>artex-hp-01</code> (a fake UAT customer portal, see <a href="/blog/artex-ai-pentest-agent-vs-internet-attackers/">the ARTEX post</a>) and <code>asa-hp-01</code> (a fake Cisco ASA VPN, see <a href="/blog/cisco-asa-vpn-honeypot-ikev2-anyconnect/">the ASA post</a>). Every number was recomputed from raw evidence and independently checked by two AI analysts (Codex and Gemini). Labels: <strong>Verified</strong> = recomputed from evidence; <strong>Inference</strong> = my reading; <strong>Unknown</strong> = not established.</p>
+
+<h2 id="about">1. About This Research</h2>
+<p>Most of what hits a honeypot is trying to break the honeypot. This scanner was not. It never sent an exploit, never asked for a secrets file and never tried a real password. Instead, every request asked one question: <em>are you secretly the backend of this betting site?</em></p>
+<p>It asked that question for 16 different hostnames that public search results tie to online-betting, lottery and e-wallet brands, by putting each hostname in the HTTP <code>Host</code> header and the TLS SNI and calling that platform's own API path. I found it while working through the packet captures for the ARTEX post, and then found the same script on a second honeypot. This post takes it apart down to the bytes.</p>
+
+<h2 id="arrived">2. What Arrived (Verified)</h2>
+<p>I searched every text log from the whole honeypot fleet (compressed files included) for the platform API paths. Only two honeypots received them, from three source IPs, all within 12 minutes on 11 November 2026:</p>
+<table>
+<tr><th>Source IP</th><th>Network (Team Cymru whois)</th><th>Honeypot</th><th>First – last (UTC)</th><th>Logged events</th></tr>
+<tr><td>36.212.74[.]187</td><td>AS9808 CHINAMOBILE-CN, 36.212.74[.]0/24</td><td>artex-hp-01</td><td>20:33:23.287 – 20:33:39.176</td><td>31</td></tr>
+<tr><td>36.137.45[.]207</td><td>AS9808 CHINAMOBILE-CN, 36.137.45[.]0/24</td><td>asa-hp-01</td><td>20:33:43.631 – 20:34:16.732</td><td>68</td></tr>
+<tr><td>36.133.79[.]166</td><td>AS9808 CHINAMOBILE-CN, 36.133.79[.]0/24</td><td>artex-hp-01</td><td>20:44:32.115 – 20:45:07.416</td><td>69</td></tr>
+</table>
+<p>In the text logs I searched, neither the three IPs nor the paths appear on any other honeypot, before or after. Reverse DNS: NXDOMAIN for .207 and .166 at review time; lookups for .187 failed, so its PTR is Unknown.</p>
+
+<h2 id="script">3. The Script, Probe by Probe (Verified)</h2>
+<p>All three IPs ran the same ordered list. For each target hostname the client made two requests: plain HTTP to port 80 with <code>Host: &lt;hostname&gt;</code>, then HTTPS to port 443 with the hostname in both the SNI and the <code>Host</code> header. Each request used a brand-new TCP connection. On artex-hp-01 one probe took about 0.5 s; on asa-hp-01 about 0.3–0.5 s.</p>
+<table>
+<tr><th>#</th><th>Host / SNI (defanged)</th><th>Request</th><th>Body sent</th></tr>
+<tr><td>1</td><td>api.whatis-my-ipaddress[.]com</td><td><code>POST /Home/GetAppVersion</code></td><td><code>{"hash":"x"}</code></td></tr>
+<tr><td>2</td><td>api.whatis-my-ipaddr[.]com</td><td><code>POST /Home/GetAppVersion</code></td><td><code>{"hash":"x"}</code></td></tr>
+<tr><td>3</td><td>api.wkapi[.]cc</td><td><code>POST /Login/LoginIn</code></td><td><code>{"username":"x","password":"x"}</code></td></tr>
+<tr><td>4</td><td>cotp.wkapi[.]cc</td><td><code>POST /OTP/GetUserCheckingRecords</code></td><td><code>{}</code></td></tr>
+<tr><td>5</td><td>apiwallet.wkapi[.]cc</td><td><code>POST /Account/GetMyWallet</code></td><td><code>{}</code></td></tr>
+<tr><td>6</td><td>apigame.wkapi[.]cc</td><td><code>POST /Game/GetGamePlatformList</code></td><td><code>{}</code></td></tr>
+<tr><td>7</td><td>apichat.wkapi[.]cc</td><td><code>POST /ChatGroup/GetMyChatGroup</code></td><td><code>{}</code></td></tr>
+<tr><td>8</td><td>apiresx.wkapi[.]cc</td><td><code>POST /Link/GetBeforeLoginLink</code></td><td><code>{}</code></td></tr>
+<tr><td>9</td><td>sys.kkeight[.]com</td><td><code>POST /kk8/v1/platformconfig/settings</code></td><td><code>{"hash":"x"}</code></td></tr>
+<tr><td>10</td><td>api.hari4d[.]com</td><td><code>GET /JackPot/Getjackpot</code></td><td></td></tr>
+<tr><td>11–13</td><td>m2win001[.]com, myez8[.]com, hobet01[.]com</td><td><code>GET /gtw/mer/public/prtl/mer-cur-dpdn</code></td><td></td></tr>
+<tr><td>14</td><td>masterapi.api2u[.]cc</td><td><code>POST /MasterAPI/AuthLogin/QueryBindUID</code></td><td><code>{}</code></td></tr>
+<tr><td>15–16</td><td>h5.wbwin08[.]com, h5.atas06[.]com</td><td><code>GET /</code></td><td></td></tr>
+<tr><td>17</td><td><em>the honeypot's own IP</em>, as <code>&lt;ip&gt;:80</code> then <code>&lt;ip&gt;:443</code> (no SNI)</td><td><code>GET /</code></td><td></td></tr>
+</table>
+<p>Three details in that list matter:</p>
+<ul>
+<li><strong>The paths are application-specific, not generic.</strong> There are 11 distinct non-root paths across 9 registrable domains. <em>Inference:</em> <code>/Account/GetMyWallet</code>, <code>/OTP/GetUserCheckingRecords</code> and <code>/Link/GetBeforeLoginLink</code> look like calls a betting app makes to its own API. A web scanner looking for vulnerabilities has no reason to know them. Three hostnames on different domains share the <code>/gtw/mer/public/prtl/mer-cur-dpdn</code> path ("gateway / merchant / public / portal / merchant currency dropdown"). <em>Inference:</em> those three are skins of one white-label platform.</li>
+<li><strong>The bodies are placeholders.</strong> <code>x</code> as both username and password is not a plausible credential guess. <em>Inference:</em> it is a minimal body meant to make a real backend answer with its own recognisable error.</li>
+<li><strong>The last probe looks like a control.</strong> After all the impersonation, it asks for <code>/</code> with the bare IP as <code>Host</code>. <em>Inference:</em> so it can compare "what you say when I name a brand" against "what you say by default".</li>
+</ul>
+<p>What my honeypots answered (Verified): port 80 on artex-hp-01 returned a 301 redirect to its own hostname for everything. Port 443 returned 404 for every API path and 200 (the portal's login page) for <code>GET /</code>. asa-hp-01 also redirected every port 80 probe with a 301 (seen in its capture), and on port 443 returned 404 for the API paths and a 302 for <code>GET /</code>. Neither honeypot looks like any of those platforms, so the scanner learned that these IPs are not their origins.</p>
+
+<h2 id="bytes">4. The Request, Byte by Byte</h2>
+<p>asa-hp-01 stores the raw request head exactly as received. This is probe 1 from 36.137.45[.]207, byte for byte (Verified, CRLF shown as <code>\r\n</code>):</p>
+<pre>
+POST /Home/GetAppVersion HTTP/1.1\r\n
+Host: api.whatis-my-ipaddress.com\r\n
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36\r\n
+Content-Length: 12\r\n
+Accept: application/json, text/plain, */*\r\n
+Accept-Language: en-MY,en;q=0.9,zh-CN;q=0.8\r\n
+Content-Type: application/x-www-form-urlencoded\r\n
+Accept-Encoding: gzip\r\n
+\r\n
+{"hash":"x"}
+</pre>
+<p>asa-hp-01 also terminated the HTTPS probes and stored every HTTPS POST in full in its payload store, named by SHA-256 (the seven GETs are not there). Ten requests from 36.137.45[.]207 are stored, one per POST probe, 370–410 bytes each. Probe 3, the <code>/Login/LoginIn</code> call (<code>afb6953c2e67…</code>, 388 bytes), in full (Verified, <code>xxd</code>):</p>
+<pre>
+00000000: 504f 5354 202f 4c6f 6769 6e2f 4c6f 6769  POST /Login/Logi
+00000010: 6e49 6e20 4854 5450 2f31 2e31 0d0a 486f  nIn HTTP/1.1..Ho
+00000020: 7374 3a20 6170 692e 776b 6170 692e 6363  st: api.wkapi.cc
+00000030: 0d0a 5573 6572 2d41 6765 6e74 3a20 4d6f  ..User-Agent: Mo
+00000040: 7a69 6c6c 612f 352e 3020 2857 696e 646f  zilla/5.0 (Windo
+00000050: 7773 204e 5420 3130 2e30 3b20 5769 6e36  ws NT 10.0; Win6
+00000060: 343b 2078 3634 2920 4170 706c 6557 6562  4; x64) AppleWeb
+00000070: 4b69 742f 3533 372e 3336 2028 4b48 544d  Kit/537.36 (KHTM
+00000080: 4c2c 206c 696b 6520 4765 636b 6f29 2043  L, like Gecko) C
+00000090: 6872 6f6d 652f 3132 342e 302e 302e 3020  hrome/124.0.0.0 
+000000a0: 5361 6661 7269 2f35 3337 2e33 360d 0a43  Safari/537.36..C
+000000b0: 6f6e 7465 6e74 2d4c 656e 6774 683a 2033  ontent-Length: 3
+000000c0: 310d 0a41 6363 6570 743a 2061 7070 6c69  1..Accept: appli
+000000d0: 6361 7469 6f6e 2f6a 736f 6e2c 2074 6578  cation/json, tex
+000000e0: 742f 706c 6169 6e2c 202a 2f2a 0d0a 4163  t/plain, */*..Ac
+000000f0: 6365 7074 2d4c 616e 6775 6167 653a 2065  cept-Language: e
+00000100: 6e2d 4d59 2c65 6e3b 713d 302e 392c 7a68  n-MY,en;q=0.9,zh
+00000110: 2d43 4e3b 713d 302e 380d 0a43 6f6e 7465  -CN;q=0.8..Conte
+00000120: 6e74 2d54 7970 653a 2061 7070 6c69 6361  nt-Type: applica
+00000130: 7469 6f6e 2f78 2d77 7777 2d66 6f72 6d2d  tion/x-www-form-
+00000140: 7572 6c65 6e63 6f64 6564 0d0a 4163 6365  urlencoded..Acce
+00000150: 7074 2d45 6e63 6f64 696e 673a 2067 7a69  pt-Encoding: gzi
+00000160: 700d 0a0d 0a7b 2275 7365 726e 616d 6522  p....{"username"
+00000170: 3a22 7822 2c22 7061 7373 776f 7264 223a  :"x","password":
+00000180: 2278 227d                                "x"}
+</pre>
+<p>The artex-hp-01 decrypted capture shows the same requests with the same bodies (Verified).</p>
+<ul>
+<li><strong>The header order gives the client away.</strong> Chrome sends <code>Host</code>, then <code>Connection</code>, <code>Content-Length</code>, the <code>sec-ch-ua</code> client hints, <code>User-Agent</code> and so on. This request has no <code>Connection</code> header and no client hints. Its order is <code>Host</code>, <code>User-Agent</code>, <code>Content-Length</code>, then <code>Accept</code>, <code>Accept-Language</code>, <code>Content-Type</code> in alphabetical order, and finally <code>Accept-Encoding: gzip</code>. That is exactly how Go's <code>net/http</code> writes a request. It writes Host, User-Agent and Content-Length itself, then the caller's headers sorted by name, and the transport appends <code>Accept-Encoding: gzip</code> when the caller did not set one. <em>Inference (strong):</em> a Go program with a copied Chrome 124 User-Agent string.</li>
+<li><strong>The content type is wrong.</strong> The body is JSON but labelled <code>application/x-www-form-urlencoded</code>. A real app would not do that. <em>Inference:</em> the operator did not care whether the backend parsed the body, only whether it recognised the route.</li>
+<li><strong>The language header</strong> asks for Malaysian English, then generic English, then Simplified Chinese. <em>Inference:</em> copied from a real user of a Malaysian-market app, or from the operator's own browser. It is a weak signal and proves nothing about where the operator is.</li>
+</ul>
+
+<h2 id="tls">5. The TLS ClientHello (Verified)</h2>
+<p>Every HTTPS probe carried the same TLS fingerprint (random bytes, key shares and SNI differ per connection). Decoded with tshark 5.0.0 from <code>artexhp-20261111-1955.pcap</code>:</p>
+<pre>
+JA4   t13d1312h2_f57a46bbacb6_f50d94e863eb      (bare-IP probe: t13i1311h2_f57a46bbacb6_f50d94e863eb)
+JA3   03117a8ed39ef02427ebbc39f121275c          (bare-IP probe: 60828da5b42313d165aae2938e651b72)
+Handshake length 1,540 bytes for probe 1 (1,522–1,537 for shorter SNIs)
+Cipher suites (13):
+  c02b c02f c02c c030 cca9 cca8 c009 c013 c00a c014   (TLS 1.2 ECDHE suites first)
+  1301 1302 1303                                       (TLS 1.3 suites last)
+Extensions, in wire order:
+  0 server_name, 11 ec_point_formats, 65281 renegotiation_info, 23 extended_master_secret,
+  18 signed_certificate_timestamp, 5 status_request, 10 supported_groups, 13 signature_algorithms,
+  50 signature_algorithms_cert, 16 ALPN (h2, http/1.1), 43 supported_versions (0304, 0303), 51 key_share
+Supported groups: 11ec X25519MLKEM768, 11eb SecP256r1MLKEM768, 11ed SecP384r1MLKEM1024,
+                  001d x25519, 0017 secp256r1, 0018 secp384r1, 0019 secp521r1
+Key shares sent: 11ec (X25519MLKEM768) and 001d (x25519)
+Signature algorithms begin 0904 0905 0906 (ML-DSA-44/65/87), then 0804 0403 0807 ...
+</pre>
+<p>What that means:</p>
+<ul>
+<li><strong>It is not Chrome.</strong> Chrome shuffles its extension order on every connection and puts GREASE values in its cipher and group lists. All 40 SNI-bearing hellos from the three IPs carried the identical extension order <code>0,11,65281,23,18,5,10,13,50,16,43,51</code> and the same JA3 (Verified). There is no GREASE, and the TLS 1.3 suites are listed <em>after</em> the TLS 1.2 ones. <em>Inference:</em> that is Go <code>crypto/tls</code>'s behaviour, which appends the TLS 1.3 suites to the end of the list.</li>
+<li><strong>It is a very recent Go.</strong> It offers three hybrid post-quantum key exchanges and sends an X25519+ML-KEM-768 key share. The ML-KEM share alone is over 1,100 bytes, which is why the hello is 1,540 bytes long. It also lists ML-DSA signature algorithms first. According to the Go release notes, X25519MLKEM768 became a default in Go 1.24, the two NIST-curve hybrids in Go 1.26, and ML-DSA signature schemes arrived in Go 1.27. <em>Inference:</em> a Go 1.27 or later client with default TLS settings. Most scanner traffic I see still sends classical-only hellos.</li>
+<li><strong>It does not validate certificates normally.</strong> artex-hp-01 presented a self-signed certificate whose only name was its own Azure hostname. The client asked for <code>api.wkapi.cc</code>, got a certificate for a different name from an untrusted issuer, and sent its request anyway (Verified on every completed handshake). <em>Inference:</em> verification is disabled (Go's <code>InsecureSkipVerify</code>) or replaced by custom logic; the packets cannot tell which. Either way it suits the job, because an origin reached by IP often presents a certificate a normal client would reject.</li>
+<li>It offers HTTP/2 but spoke HTTP/1.1, because my honeypot only offers <code>http/1.1</code> in ALPN.</li>
+</ul>
+
+<h2 id="syn">6. The TCP SYN (Verified)</h2>
+<pre>
+36.212.74.187 -&gt; artex-hp-01   TTL 37-38  DF  win 64240  MSS 1460  wscale 7  options 2,4,8,1,3  (32 SYNs)
+36.133.79.166 -&gt; artex-hp-01   TTL 37-38  DF  win 64240  MSS 1460  wscale 7  options 2,4,8,1,3  (36 SYNs)
+36.137.45.207 -&gt; asa-hp-01     TTL 35-36  DF  win 64240  MSS 1460  wscale 7  options 2,4,8,1,3  (36 SYNs)
+</pre>
+<p>Option kinds 2, 4, 8, 1, 3 are MSS, SACK-permitted, timestamps, NOP and window scale. Together with window 64,240 and initial TTL 64 (seen as 35–38 after roughly 26–29 hops), that matches the default Linux stack. <em>Inference:</em> a Go binary on Linux hosts using China Mobile addresses. Initial TTL, OS, and whether these are direct hosts, proxies or VPN exits are Unknown.</p>
+<p>Two more packet-level habits (Verified):</p>
+<ul>
+<li><strong>A liveness check first.</strong> Each run starts with one bare TCP connection to port 80 and one to 443, closed without sending HTTP or a ClientHello. That is why both artex-hp-01 runs begin with a <code>tls_fail</code> ("EOF occurred in violation of protocol"), and why each IP shows two more SYNs than probes (32 for 30 probe connections, 36 for 34).</li>
+<li><strong>A new connection per probe, never reused.</strong> 36.133.79[.]166 left all 34 of its connections idle. artex-hp-01 logged one "Request timed out" per connection 20.00–20.02 s after each request (the honeypot's idle timeout), alternating between the HTTP and HTTPS listeners. 36.212.74[.]187 instead closed all its open sockets with FIN/RST within 0.2 s at 20:33:39, at the moment it abandoned the run. <em>Inference:</em> the program builds a new transport per probe so it can set a different SNI each time, and that worker process exited.</li>
+</ul>
+
+<h2 id="job">7. One Job, Three Workers</h2>
+<p>The timing is the most interesting part (Verified):</p>
+<ol>
+<li>36.212.74[.]187 ran the list against artex-hp-01 until probe 15. Its TLS handshake for <code>h5.wbwin08[.]com</code> ended with the client closing the connection mid-handshake at 20:33:39.176. It never sent probes 16 or 17.</li>
+<li>4.5 seconds later, at 20:33:43.631, 36.137.45[.]207 started the same list from probe 1 against asa-hp-01, a different honeypot on a different IP, and finished all 17.</li>
+<li>11 minutes later, at 20:44:32, 36.133.79[.]166 ran the full list against artex-hp-01 again, the same target 36.212.74[.]187 had abandoned.</li>
+</ol>
+<p><em>Inference (not visible in any record):</em> a job queue with several workers sharing one target list. When a worker fails or times out on a target, the target goes back on the queue and another worker picks it up later. All three workers share the client fingerprint byte for byte, and all are China Mobile. I cannot tell whether one operator runs them or whether this is a shared tool (Unknown).</p>
+<p>The active probing took 13.1 s per target on asa-hp-01 and 15.3 s on artex-hp-01 (the longer log spans include my honeypots' 20 s idle timeout after the client finished). At that rate one sequential worker covers about 5,600–6,600 IPs a day. That is far too slow to sweep the IPv4 internet, but plenty to work through a list of cloud-provider ranges. Both of my honeypots were on Azure.</p>
+
+<h2 id="why">8. What They Were Hunting</h2>
+<p><em>Inference:</em> the technique matches <strong>origin discovery</strong>. A website behind a CDN or DDoS-protection service publishes only the CDN's addresses. Its real server, the origin, sits somewhere else, often on a cloud VM. If you can find the origin IP, you can talk to it directly and bypass the CDN's filtering, rate limiting and geo-blocking. The standard way to find it is the one used here: connect to candidate IPs, claim to be the site through Host and SNI, and see which one answers like the real application. That would explain why 14 of the 17 entries are API calls likely to produce app-specific errors rather than homepages. My decoys answered nothing that looked like those apps, so no real origin was found here.</p>
+<p><strong>Who the targets are.</strong> I did not visit any of these domains. Gemini searched public sources for them (<em>Inference, from search results only</em>). The names cluster around Southeast Asian, mainly Malaysian-market, online casino, HTML5 mobile betting and 4D-lottery brands. <code>sys.kkeight[.]com</code> with its <code>/kk8/</code> route matches a brand called KK8, and <code>api.hari4d[.]com</code> a 4D-lottery brand. The numbered domains (<code>hobet01</code>, <code>wbwin08</code>, <code>atas06</code>, <code>m2win001</code>) follow the rotating-domain pattern these sites use to survive blocking. The vendor behind the <code>wkapi[.]cc</code> microservice split (<code>api</code>, <code>apiwallet</code>, <code>cotp</code>, <code>apigame</code>, <code>apichat</code>, <code>apiresx</code>) is Unknown.</p>
+<p><strong>Public reporting on this scanner: none found.</strong> Searches by me, Gemini and Codex found no write-up, GreyNoise tag or repository mentioning these paths, this host list or this fingerprint. That does not rule out private or unindexed reporting.</p>
+<p><strong>The wider ecosystem is well documented.</strong> Infoblox named the operator of a Chinese "full-package" illegal-gambling technology suite in 2024: "We've named the actor who designed, developed, and operates this supply chain: Vigorish Viper." (<a href="https://www.infoblox.com/blog/threat-intelligence/gambling-is-no-game-dns-links-between-chinese-organized-crime-and-sports-sponsorships/">Infoblox, 22 July 2024</a>). Their September 2026 follow-up says "There are three major purposes hiding behind most illicit online casino sites": illegal gambling and laundering, "scambling" customers out of their winnings, and hiding command-and-control servers behind casino sites (<a href="https://www.infoblox.com/blog/threat-intelligence/2026/10/how-money-laundering-scams-and-espionage-hide-in-a-web-full-of-casino-garbage/">Infoblox, September 2026</a>). These platforms live behind CDNs and rotating domains precisely because they are blocked, attacked and competed against.</p>
+<p><strong>Who would want the origins?</strong> (<em>Inference; I cannot tell which applies.</em>) A rival operator wanting to knock a competitor offline with a DDoS that bypasses its CDN. An extortion crew doing the same for money. Someone wanting to scrape odds or abuse the API directly without CDN rate limits. Or an investigator, researcher or regulator de-cloaking where these platforms are really hosted. The placeholder bodies and the absence of any exploit fit all four.</p>
+<p>Whatever the motive, three things are established (Verified): the scanner sent 11 distinct app-specific API paths for 9 registrable domains; it was looking for those backends on cloud IP space; and it did not try to exploit anything it found.</p>
+
+<h2 id="detect">9. Detection</h2>
+<p>If you run anything on a public cloud IP, this traffic is easy to separate from normal visitors:</p>
+<ul>
+<li><strong>Host or SNI that is not yours.</strong> Requests to your IP that name an unrelated domain in <code>Host</code> or SNI are origin hunting or domain-fronting tests. Log the SNI at your TLS terminator; most reverse proxies can.</li>
+<li><strong>The paths.</strong> <code>/Account/GetMyWallet</code>, <code>/OTP/GetUserCheckingRecords</code>, <code>/kk8/v1/platformconfig/settings</code>, <code>/gtw/mer/public/prtl/mer-cur-dpdn</code>, <code>/MasterAPI/AuthLogin/QueryBindUID</code>.</li>
+<li><strong>The fingerprint.</strong> JA4 <code>t13d1312h2_f57a46bbacb6_f50d94e863eb</code> together with a Chrome User-Agent is a Go client pretending to be a browser.</li>
+</ul>
+<p><span class="org orgA">Org A</span> Microsoft Sentinel, for an Application Gateway or Front Door access log. The query is syntax-reviewed, not run against a live tenant:</p>
+<pre>
+let mine = dynamic(["portal.example.com.au", "api.example.com.au"]);   // your real hostnames
+AzureDiagnostics
+| where Category in ("ApplicationGatewayAccessLog", "FrontDoorAccessLog")
+| extend H = tolower(coalesce(column_ifexists("host_s", ""), column_ifexists("hostName_s", ""))), P = tostring(column_ifexists("requestUri_s", ""))
+| where isnotempty(H) and not(H in (mine)) and not(H matches regex @"^\d+\.\d+\.\d+\.\d+(:\d+)?$")
+| extend ClientIP = coalesce(column_ifexists("clientIP_s", ""), column_ifexists("clientIp_s", ""))   // AppGW clientIP_s, Front Door clientIp_s
+| where isnotempty(ClientIP)
+| summarize Hosts=dcount(H), Sample=make_set(H, 20), Paths=make_set(P, 20), First=min(TimeGenerated) by ClientIP
+| where Hosts &gt;= 3
+</pre>
+<p><span class="org orgB">Org B</span> Splunk, with web access logs that keep the Host header in <code>index=web</code>:</p>
+<pre>
+index=web NOT host_header IN ("portal.example.com.au","api.example.com.au")
+| regex host_header!="^\d+\.\d+\.\d+\.\d+(:\d+)?$"
+| stats dc(host_header) AS hosts values(host_header) AS sample values(uri_path) AS paths min(_time) AS first BY clientip
+| where hosts&gt;=3
+</pre>
+<p>These queries find sources naming three or more foreign hostnames; treat a hit as a lead, not proof, and tune for shared egress and legitimate aliases. If you operate an origin behind a CDN, do not rely on the CDN's IP ranges alone, because other customers share them. Also require something only your CDN profile sends: for Azure Front Door, check the <code>X-Azure-FDID</code> header against your profile ID, or use Private Link or mutual TLS. Then a scanner that finds your IP gets an error, not your application.</p>
+
+<h2 id="limits">10. Limits</h2>
+<ul>
+<li>This is three IPs on two honeypots over 12 minutes. I cannot measure how big the worker pool is or how often it runs.</li>
+<li>asa-hp-01 logged the plain-HTTP probes as request heads only; its full HTTPS requests, with bodies, are in its payload store.</li>
+<li>Go version, operator location and purpose are inferences. Platform identities come from search results (section 8), not from contacting the platforms or visiting their domains.</li>
+<li>The fleet search covered text logs, not every packet capture of every honeypot.</li>
+</ul>
+
+<h2 id="iocs">11. IOCs (defanged)</h2>
+<pre>
+Sources (AS9808 CHINAMOBILE-CN), 11 Nov 2026 20:33-20:45 UTC
+  36.212.74[.]187   36.137.45[.]207   36.133.79[.]166
+TLS   JA4 t13d1312h2_f57a46bbacb6_f50d94e863eb   JA3 03117a8ed39ef02427ebbc39f121275c
+      JA4 t13i1311h2_f57a46bbacb6_f50d94e863eb   JA3 60828da5b42313d165aae2938e651b72 (no SNI)
+HTTP  UA  Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36
+      Accept-Language en-MY,en;q=0.9,zh-CN;q=0.8 ; Content-Type form-urlencoded with JSON body
+Host/SNI impersonated
+  api.whatis-my-ipaddress[.]com api.whatis-my-ipaddr[.]com api.wkapi[.]cc cotp.wkapi[.]cc
+  apiwallet.wkapi[.]cc apigame.wkapi[.]cc apichat.wkapi[.]cc apiresx.wkapi[.]cc sys.kkeight[.]com
+  api.hari4d[.]com m2win001[.]com myez8[.]com hobet01[.]com masterapi.api2u[.]cc
+  h5.wbwin08[.]com h5.atas06[.]com
+Paths
+  /Home/GetAppVersion /Login/LoginIn /OTP/GetUserCheckingRecords /Account/GetMyWallet
+  /Game/GetGamePlatformList /ChatGroup/GetMyChatGroup /Link/GetBeforeLoginLink
+  /kk8/v1/platformconfig/settings /JackPot/Getjackpot /gtw/mer/public/prtl/mer-cur-dpdn
+  /MasterAPI/AuthLogin/QueryBindUID
+</pre>
+<aside aria-label="Work with Global SOC" style="margin:40px 0 20px;padding:24px;border:1px solid #c8dce7;border-radius:12px;background:#e6f0f5;color:#142333"><h2 style="margin:0 0 12px">Have a project or security question?</h2><p>Talk to our Glen Waverley, Melbourne team about secure apps, DNS or email security.</p><a href="/#contact">Discuss your project with Global SOC &rarr;</a></aside></main>
+<footer>
+  <div style="max-width:1000px;margin:auto;padding:20px 24px;border-top:1px solid #d6e1e9;font-size:14px;color:#47687c;">
+    © 2026 Global SOC Pty Ltd · <a href="/privacy.html">Privacy Policy</a>
+  </div>
+</footer>
+<script src="https://globalsoc.com.au/v.js" defer></script>
+</body>
+</html>
