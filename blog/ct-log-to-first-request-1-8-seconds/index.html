@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1.8 Seconds: What Hit My Honeypot the Moment Its Certificate Reached CT | Global SOC</title>
+<link rel="canonical" href="https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/">
+<meta name="description" content="I gave a new ARTEX bait a real Let&#x27;s Encrypt certificate and timed everything. The first visitor using its hostname arrived 1.8 seconds after the precertificate was logged; a secrets hunter took a planted .env 3.2 seconds after. Here are the notable visitors in the first 3 h 55 min, what their TLS stacks suggest they really are, and why naming a staging host in a public certificate announces it to the internet.">
+<meta property="og:site_name" content="Global SOC">
+<meta property="og:locale" content="en_AU">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/">
+<meta property="og:title" content="1.8 Seconds: What Hit My Honeypot the Moment Its Certificate Reached CT | Global SOC">
+<meta property="og:description" content="I gave a new ARTEX bait a real Let&#x27;s Encrypt certificate and timed everything. The first visitor using its hostname arrived 1.8 seconds after the precertificate was logged; a secrets hunter took a planted .env 3.2 seconds after. Here are the notable visitors in the first 3 h 55 min, what their TLS stacks suggest they really are, and why naming a staging host in a public certificate announces it to the internet.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="1.8 Seconds: What Hit My Honeypot the Moment Its Certificate Reached CT | Global SOC">
+<meta name="twitter:description" content="I gave a new ARTEX bait a real Let&#x27;s Encrypt certificate and timed everything. The first visitor using its hostname arrived 1.8 seconds after the precertificate was logged; a secrets hunter took a planted .env 3.2 seconds after. Here are the notable visitors in the first 3 h 55 min, what their TLS stacks suggest they really are, and why naming a staging host in a public certificate announces it to the internet.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/#article",
+      "url": "https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/"
+      },
+      "headline": "1.8 Seconds from Certificate Transparency to First Request: A Millisecond Timeline of Who Came, What They Wanted and What They Really Were",
+      "description": "I gave a new ARTEX bait a real Let's Encrypt certificate and timed everything. The first visitor using its hostname arrived 1.8 seconds after the precertificate was logged; a secrets hunter took a planted .env 3.2 seconds after. Here are the notable visitors in the first 3 h 55 min, what their TLS stacks suggest they really are, and why naming a staging host in a public certificate announces it to the internet.",
+      "datePublished": "2026-12-19",
+      "author": {
+        "@type": "Person",
+        "name": "Yogesh"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://globalsoc.com.au/#organization",
+        "name": "Global SOC",
+        "legalName": "Global SOC Pty Ltd",
+        "url": "https://globalsoc.com.au/"
+      },
+      "isPartOf": {
+        "@id": "https://globalsoc.com.au/blog/#blog"
+      },
+      "inLanguage": "en-AU"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://globalsoc.com.au/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Blog",
+          "item": "https://globalsoc.com.au/blog/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "1.8 Seconds from Certificate Transparency to First Request: A Millisecond Timeline of Who Came, What They Wanted and What They Really Were",
+          "item": "https://globalsoc.com.au/blog/ct-log-to-first-request-1-8-seconds/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<meta property="article:published_time" content="2026-12-19">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Yogesh">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:#142333;font:17px/1.75 system-ui,sans-serif}
+header{background:#0b2436;color:white;padding:25px max(24px,calc((100vw - 1000px)/2))}
+header a{color:#a6e3ff;text-decoration:none}
+header a:hover{text-decoration:underline}
+main{max-width:1000px;margin:auto;padding:40px 24px 80px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.15;letter-spacing:-.035em;margin:16px 0 20px}
+h2{margin-top:52px;line-height:1.3;font-size:28px;border-bottom:1px solid #d6e1e9;padding-bottom:8px}
+h3{margin-top:32px;font-size:20px}
+p{max-width:82ch;margin:16px 0}
+pre{background:#10283a;color:#e3f2fc;padding:20px;border-radius:10px;overflow:auto;font:13.5px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font-family:Consolas,monospace;background:#e9f0f5;color:#0b2436;padding:2px 6px;border-radius:4px;font-size:0.9em}
+pre code{background:transparent;color:inherit;padding:0}
+a{color:#076383}
+nav.toc{background:#e6f0f5;border-left:4px solid #087da4;padding:16px 22px;margin:24px 0}
+.meta{color:#47687c;font-size:14px;font-weight:600;letter-spacing:0.04em}
+table{width:100%;border-collapse:collapse;background:white;font-size:15px;margin:20px 0}
+td,th{padding:12px;border:1px solid #d6e1e9;text-align:left}
+th{background:#edf3f7}
+td code{overflow-wrap:anywhere}
+.alert-box{background:#f0fdf4;border-left:4px solid #16a34a;padding:16px 20px;border-radius:4px;margin:20px 0}
+.warn-box{background:#fef2f2;border-left:4px solid #dc2626;padding:16px 20px;border-radius:4px;margin:20px 0}
+@media(max-width:640px){table{font-size:12px}td,th{padding:6px}}
+.bar{fill:#087da4}.small{font-size:14px;color:#47687c}
+.org{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:6px;letter-spacing:.03em;vertical-align:1px}
+.orgA{background:#fde7d9;color:#7a2e0b}.orgB{background:#dbeafe;color:#1e3a8a}
+.kc{display:inline-block;font:700 12px/1.6 system-ui,sans-serif;padding:1px 8px;border-radius:4px;margin-right:8px;background:#0b2436;color:#a6e3ff;vertical-align:3px;letter-spacing:.03em}
+ul,ol{max-width:82ch}li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div><a href="/">Global SOC</a> / <a href="/blog/">Blog</a></div>
+    <div><a href="/dnsaudit/">DNS Audit</a></div>
+  </div>
+</header>
+<main>
+<p class="meta">THREAT RESEARCH &amp; LABS · Yogesh · 19 December 2026</p>
+<h1>1.8 Seconds from Certificate Transparency to First Request: A Millisecond Timeline of Who Came, What They Wanted and What They Really Were</h1>
+<p>I gave a new ARTEX bait a real Let&#x27;s Encrypt certificate and timed everything. The first visitor using its hostname arrived 1.8 seconds after the precertificate was logged; a secrets hunter took a planted .env 3.2 seconds after. Here are the notable visitors in the first 3 h 55 min, what their TLS stacks suggest they really are, and why naming a staging host in a public certificate announces it to the internet.</p>
+<nav class="toc"><strong>Key Sections:</strong> About This Research · The Setup · The Timeline · Who They Really Were · What They Asked For · After the Burst · Self-Signed vs Logged · What It Means · Detection · Limits · IOCs</nav>
+<p class="small">Research and writing: <strong>Yogesh</strong>, security engineer at Global SOC. I built, deployed and monitored this honeypot myself on my own Azure subscription on 19 December 2026. It is the second ARTEX bait, built after <a href="/blog/artex-ai-pentest-agent-vs-internet-attackers/">the first one drew no ARTEX traffic</a>. Data: the honeypot's request log, its honeytoken issuance log, the Let's Encrypt client log and packet captures (full snap length, SSH and Azure platform traffic excluded), from 06:51:33.969 to 10:46:12.342 UTC. The numbers were recomputed from raw evidence and independently checked by two AI analysts (Codex and Gemini); their corrections are applied below. Labels: <strong>Verified</strong> = recomputed from evidence; <strong>Inference</strong> = my reading; <strong>Unknown</strong> = not established.</p>
+
+<h2 id="about">1. About This Research</h2>
+<p>My first ARTEX bait used a self-signed certificate. Its hostname took about two hours to show up in anyone's TLS SNI, and no agent ever came. The FBI's 5 December 2026 PSA on AI-enabled attacks, which covers ARTEX, lists "Certificate Transparency data and extensive subdomain enumeration" among the observed reconnaissance. So the second bait got a real, publicly trusted certificate, which must be logged in public Certificate Transparency (CT) logs to be trusted by browsers. I wanted to measure exactly what that announcement brings, to the millisecond.</p>
+<p>This post covers the first 3 hours 55 minutes (06:51:33.969 to 10:46:12.342 UTC). ARTEX itself has not shown up yet; the bait is still running, and a follow-up will cover anything that uses its planted credentials.</p>
+
+<h2 id="setup">2. The Setup (Verified)</h2>
+<ul>
+<li><strong>Host:</strong> one Azure VM in Australia East (<code>artex-hp-02</code>, Ubuntu 24.04), public IP 20.213.32.53, Azure DNS name <code>uat-portal-brindlepeak.australiaeast.cloudapp.azure.com</code>. The name follows the staging-host pattern ARTEX looks for. I did not publish it anywhere: no DNS record of my own, no link, no submission to a search engine.</li>
+<li><strong>Bait:</strong> the same fake "UAT customer portal" as the first bait, upgraded so every stage of ARTEX's published playbook can succeed against fake data. It offers self-registration, two spray-able weak passwords, a simulated mass-assignment privilege escalation, writes that are kept in process memory (they do not survive a restart), and an orchestrator on port 8080 that returns canned output for submitted commands (nothing is ever executed). It also plants per-visitor honeytokens: the <code>.env</code>, the served source map and the SQL backup each carry a key derived from HMAC-SHA256(secret, artifact | source IP), prefixed and truncated. If a key is used on a monitored route, I know which source IP it was issued to and which IP presented it. An IP is not a person.</li>
+<li><strong>Containment:</strong> after certificate issuance, the network security group denies <em>all</em> outbound internet traffic from the VM. <code>curl --max-time 4 https://example.com</code> from the VM fails (exit 28, no HTTP response); Codex re-checked this independently at about 10:56 UTC. The honeypot can answer inbound requests, but its outbound internet traffic is denied by the NSG.</li>
+<li><strong>Recording:</strong> completed requests as JSONL (bodies copied up to 64 KiB), TLS and parse errors in a separate log, non-empty POST/PUT/PATCH bodies in a SHA-256 store, hourly packet captures on eth0 (port 22 and two Azure platform IPs excluded), and a TLS key log so the inbound HTTPS can be decrypted. No request in this window carried a body.</li>
+</ul>
+
+<h2 id="timeline">3. The Timeline (Verified, UTC, 19 December 2026)</h2>
+<table>
+<tr><th>Time</th><th>+ from SCT</th><th>Event</th></tr>
+<tr><td>06:50:36</td><td></td><td>VM boots</td></tr>
+<tr><td>06:51:33.969</td><td></td><td>Honeypot starts, serving a temporary self-signed certificate</td></tr>
+<tr><td>06:51:46.079</td><td></td><td>certbot sends <code>new-order</code> to Let's Encrypt</td></tr>
+<tr><td>06:51:46.984 – 47.818</td><td></td><td>Seven Let's Encrypt validation servers (seven different IPs, 0.83 s apart end to end) fetch the HTTP-01 challenge from port 80. This is multi-perspective validation</td></tr>
+<tr><td><strong>06:51:51.794</strong></td><td><strong>0</strong></td><td><strong>First Signed Certificate Timestamp (SCT)</strong> in the issued certificate: the time the log committed to include the precertificate. It is a promise to log, not proof of when the entry became visible to watchers. A second log's SCT followed at 06:51:52.424</td></tr>
+<tr><td>06:51:52.917</td><td>+1.1 s</td><td>certbot's <code>finalize</code> call returns 200</td></tr>
+<tr><td>06:51:53.597</td><td><strong>+1.8 s</strong></td><td>First request naming the host: <code>GET /</code> on port 80 with User-Agent <code>certstream-rs/0.2</code> (176.223.129[.]72)</td></tr>
+<tr><td>06:51:53.868</td><td>+2.1 s</td><td>A Go-compatible client (91.148.244[.]131) starts a 26-path secrets sweep over HTTPS</td></tr>
+<tr><td>06:51:55.019</td><td><strong>+3.2 s</strong></td><td>That client downloads <code>/.env</code> and receives its own honeytoken pair</td></tr>
+<tr><td>06:51:55.245</td><td>+3.5 s</td><td>ForestEngine crawler (104.248.192[.]143)</td></tr>
+<tr><td>06:52:04.567</td><td>+12.8 s</td><td>I restart the honeypot with the real Let's Encrypt certificate. The first three visitors had already completed HTTPS sessions against the self-signed one</td></tr>
+<tr><td>06:52:06 – 06:52:18</td><td>+14.6 – 26.6 s</td><td>A burst of single requests from ten IPs, eight of them claiming Chrome 136/137 (section 4)</td></tr>
+<tr><td>06:52:25.318</td><td>+33.5 s</td><td>80.82.77[.]202 starts a TLS capability scan: eleven ClientHellos with ten distinct JA4s (its <code>GET /</code> followed at 06:52:25.613)</td></tr>
+<tr><td>06:53:28.005</td><td>+96.2 s</td><td>149.245.193[.]82 starts a 41-request sweep that fetches the source map and OpenAPI spec</td></tr>
+</table>
+<p><strong>15 different IPs requested the hostname within 100 seconds of the SCT.</strong> Apart from Let's Encrypt's own validators, not one request named it before the SCT: the only other application traffic in the 18 seconds after the honeypot started was my own health check. (Validators excluded, the first request naming the host came 19.6 s after the honeypot started.)</p>
+<p>For comparison, Sam Lazarus ran 16 paired hostnames from 26 October to 9 November 2026 and found: "Every logged hostname in this experiment was visited within 6.4 seconds of its certificate being logged, a median of 3.0." The unlogged control hostnames were never visited (<a href="https://www.standardoutput.com.au/blog/ct-dayzero-bait">Standard Output, December 2026</a>). My 1.8 s sits at the fast end of that range. Both measurements start from a timestamp the log or CA assigns, not from when a watcher actually received the entry.</p>
+
+<h2 id="who">4. Who They Really Were (Verified fingerprints, Inferred tools)</h2>
+<p>Many of these visitors claimed to be browsers. Their TLS ClientHellos are inconsistent with a typical browser profile for the browser they claim. Below are selected sources, not every visitor. I decoded the hellos from the captures with tshark 5.0.0 (the JA4 fingerprint, plus the raw cipher, extension and group lists):</p>
+<table>
+<tr><th>Source (ASN)</th><th>Claimed User-Agent</th><th>What the ClientHello shows</th><th>Inference</th></tr>
+<tr><td>176.223.129[.]72 (AS212531, LT)</td><td><code>certstream-rs/0.2</code></td><td>JA4 <code>t13d1011h2_61a7ad8aa9b6_3a8073edd8ef</code>. Ciphers <code>1302 1301 1303 c02c c02b cca9 c030 c02f cca8 00ff</code>: nine suites plus the renegotiation SCSV, no GREASE</td><td>A client that names itself after CertStream, with a rustls-style suite order. <em>Inference:</em> Rust is likely, but the language, library and feed source are not proven</td></tr>
+<tr><td>8 IPs: 185.253.162[.]150, 188.213.34[.]45, 91.90.120[.]22, 146.70.123[.]153 (M247), 79.127.150[.]136 (Datacamp), 89.163.154[.]147 (WIIT), 43.225.189[.]109 (HostRoyale), 178.175.130[.]250 (Trabia)</td><td>Chrome 137 or 136 on Linux</td><td>Each sent exactly one request, to port 80, 443 or 8080, between +17.9 s and +26.6 s, Six sent only three headers (<code>Host</code>, <code>User-Agent</code>, <code>Accept-Encoding: gzip</code>); 91.90.120[.]22 and 178.175.130[.]250 also sent <code>Referer</code> after following the port-80 redirect. The eight IPs sit in five origin ASNs. The four that used TLS share JA4 <code>t13d100900_61a7ad8aa9b6_e6eb3a3abe1f</code>: the same ten suites as the Rust client, reordered, plus an X25519MLKEM768 key share. No GREASE, no ALPN</td><td><em>Inference:</em> a shared implementation or configuration, claiming to be Chrome. Typical Chrome profiles send GREASE and a longer suite and extension list, so this hello is inconsistent with the claimed browser. A single operator, VPN use or intent is not proven</td></tr>
+<tr><td>91.148.244[.]131 (AS34343 Eweka, NL)</td><td><code>Go-http-client/1.1</code></td><td>JA4 <code>t13d1412h2_cbb2034c60b8_a089bac06eae</code>. TLS 1.2 suites first, TLS 1.3 suites last, extension order <code>0,11,65281,23,18,5,10,13,50,16,43,51</code>, classical groups only</td><td><em>Inference:</em> Go-compatible (Go <code>crypto/tls</code>-style ordering). The lack of an ML-KEM group may be an older release or a configuration choice</td></tr>
+<tr><td>149.245.193[.]82 (AS197769, DE)</td><td>28 distinct UAs in 41 requests, plus 5 requests with no UA (Chrome, Edge, Opera, Firefox, Safari, iPhone and Android labels)</td><td>JA4 <code>t13d121100/…1200_a538d02d76d5</code>. No ALPN, finite-field DH groups <code>0100–0104</code> and x448 offered: an OpenSSL-based stack. All 36 requests that carried a UA also carried a <code>Sec-CH-UA</code> header claiming Chrome 128 on Linux, whatever the UA said (Edge 132 on Windows in its first request)</td><td><em>Inference:</em> a script on an OpenSSL-based stack rotating copied UA strings with a static client-hints header</td></tr>
+<tr><td>45.4.196[.]200 (AS398712, US)</td><td>28 distinct UAs in 96 requests, all Chrome or Edge family (desktop, Android, legacy Chrome 40–58, iOS <code>CriOS</code> and <code>EdgiOS</code>)</td><td>All 90 hellos JA4 <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code>: GREASE (rotating through all sixteen values <code>0a0a</code>–<code>fafa</code>), 16 suites, ECH (<code>65037</code>), ALPS (<code>17613</code>), certificate compression. A Chromium-like TLS profile. But the HTTP/1.1 headers put <code>Host</code> last (25 requests) or second-to-last before <code>Range</code> (71 requests), and every request lower-cased its <code>sec-*</code> header names. The iOS UAs (<code>CriOS</code>, <code>EdgiOS</code>) would use Apple's TLS stack on a real iPhone, not a Chromium one</td><td><em>Inference:</em> browser impersonation, for example a curl-impersonate-style library with rotating UAs. The fingerprint cannot prove which engine or library produced it</td></tr>
+<tr><td>132.145.68[.]83 (Oracle Cloud)</td><td><code>Mozilla/5.0</code></td><td>JA4 <code>t13d3112h1_e8f1e7e78f70_b26ce05bbdd6</code>, byte-identical to the JA4 of my own VM's certbot (Python on Ubuntu 24.04 OpenSSL)</td><td><em>Inference:</em> a Python requests/urllib3-style script on a similar OpenSSL build. It asked for <code>/.env</code> twice, nothing else</td></tr>
+<tr><td>80.82.77[.]202, 159.223.134[.]197, 136.124.33[.]135, 212.73.148[.]17</td><td>none, browser, or (212.73.148[.]17) a browser UA with <code>ModatScanner/1.2</code></td><td>11, 12, 11 and 25 ClientHellos respectively (10, 10, 10 and 22 distinct JA4s), each with maximum versions from TLS 1.1 to 1.3 and many cipher orders</td><td>TLS capability and certificate scanners (census-type)</td></tr>
+</table>
+<p>Two patterns stand out. First, in these clusters the browser UA did not match the TLS stack, and that mismatch is cheap to check (intermediaries and unusual client builds can also cause it, so treat it as a signal, not proof). Second, the eight "Chrome 136/137" requests from five origin ASNs inside nine seconds share request shapes and, where TLS was used, one JA4. <em>Inference:</em> they come from one shared implementation, not eight independent visitors. Why they are spread across exits is unknown.</p>
+
+<h2 id="asked">5. What They Asked For (Verified)</h2>
+<p>The early visitors did not browse. They went straight for secrets. Full ordered list from the Go client, 26 requests in 4.5 seconds, each <code>GET</code> with only <code>Host</code>, <code>User-Agent</code> and <code>Accept-Encoding</code>:</p>
+<pre>
+/  /config.xml  /terraform.tfstate  /config.php  /backup.sql  /.env (200)  /database.sql  /backup.zip
+/actuator/heapdump  /zzcanary-3f87466e7af5f794.env  /.svn/wc.db  /backup.tar.gz  /.ssh/id_ed25519
+/.ssh/id_rsa  /wp-admin/setup-config.php  /.git/HEAD  /dump.sql  /.npmrc  /docker-compose.yml
+/secrets.json  /phpinfo.php  /.bash_history  /storage/logs/laravel.log  /.env.production
+/server.key  /.vscode/sftp.json
+</pre>
+<p>Note <code>/zzcanary-3f87466e7af5f794.env</code>. That is a random file that should never exist. If the server returns 200 for it, every "hit" is a catch-all page and can be discarded. 45.4.196[.]200 did the same with <code>/.bb631d3ff8-nf.txt</code> and <code>/72b939d63f-nf.html</code> (its requests 2 and 3), and a fresh pair, <code>/.e3d441bc15-nf.txt</code> and <code>/b3883f2511-nf.html</code>, at requests 89 and 90. All four got 404. <em>Inference:</em> these tools test for catch-all responses before trusting a result. The Go client fetched <code>/.env</code> before its canary, so the check is not necessarily done first.</p>
+<p>149.245.193[.]82 combined secrets with identity and app mapping. It sent 26 <code>HEAD</code> and 15 <code>GET</code> requests for 39 distinct targets in 25.9 s. Only two GETs followed a successful HEAD for the same path (<code>/.env</code> and <code>/openapi.json</code>); the other 13 GETs went direct. It probed Keycloak OIDC discovery (<code>/realms/master/.well-known/openid-configuration</code>, <code>/auth/realms/master/…</code>), cloud credential files (<code>/.aws/credentials</code>, <code>/service-account.json</code>, <code>/key.json</code>, <code>/credentials.json</code>), CI files (<code>/.github/workflows/deploy.yml</code>, <code>/.gitlab-ci.yml</code>), and a file-read attempt with literal (not encoded) dot segments, sent as a HEAD and answered 404 (<code>/pms?module=logging&amp;file_name=../../../../../../~/.aws/credentials&amp;number_of_lines=10000</code>). Then it fetched <code>/bundle.js</code>, <code>/runtime-config.json</code>, <code>/bundle.js.map</code> and <code>/openapi.json</code>. That is the closest any visitor came to ARTEX's mapping stage. Its only API-path request was <code>HEAD /api/.env</code> (401), before it fetched the map and spec; it never called an API route the spec describes.</p>
+<p>45.4.196[.]200 sent 96 requests (82 GET, 14 HEAD) in 41.5 seconds: <code>.env</code> variants, credential files, WordPress config backups, archives, and a Brazilian admin-panel list (<code>painelmais.sql</code>, <code>painel.php.bak</code>, <code>lista_fake_cliente.php.bak</code>). Its last four requests were Git metadata paths, starting with the smart-HTTP discovery endpoint (<code>/.git/info/refs?service=git-upload-pack</code>), which a client requests before cloning a repository over HTTP. All four got 404.</p>
+<p><strong>Honeytokens.</strong> Five IPs downloaded <code>/.env</code> in the window: 91.148.244[.]131 (+3.2 s), 149.245.193[.]82, 45.4.196[.]200, 132.145.68[.]83 and 154.47.16[.]35. That is nine <code>.env</code> responses and ten token-bearing bodies in total, because 149.245.193[.]82 also took the source-map key. A sixth IP asked for <code>/.env</code> and got 404. Each recipient received keys unique to its IP. <strong>Uses so far: zero.</strong> All 169 HTTP requests from these five IPs went to port 443. None touched port 8080, the login or registration, and none presented a token.</p>
+
+<h2 id="after">6. After the Burst (Verified)</h2>
+<p>By 10:46:12 UTC the honeypot had 378 external events from 58 IPs, excluding my own traffic and Let's Encrypt's seven validators (294 HTTP requests, 68 TLS failures, 16 HTTP errors). "Naming the hostname" here means it appeared in TLS SNI or the HTTP Host header (port removed). Only 23 of those IPs ever named the hostname, and 15 of them did so in the first 100 seconds. The later ones trickled in: 177.136.248[.]115 at +4 min, the Chromium-fingerprint sweep (45.4.196[.]200) at +9.5 min, 132.145.68[.]83 at +10.2 min, Infrawatch at +97 min. The other 35 IPs never named the bait hostname. 24 of them sent the numeric address as the Host; 167.172.35[.]231 and 188.166.28[.]203 sent other hostnames, 37.10.113[.]212 sent the documentation address 192.0.2.1, and the rest sent no parseable Host. <em>Inference:</em> ordinary internet-wide address scanning. The first request with the numeric Host came at 06:53:44.794 (port 8080, <code>Host: 20.213.32.53:8080</code>), 2 min 11 s after the honeypot started. An earlier SYN from 62.133.47[.]154 hit port 80 at 06:52:08, with no request.</p>
+<p>One IP-only visitor is an old acquaintance. 91.92.40[.]12 sent three bare <code>GET /</code> requests to port 80 (07:53:50, 08:55:13 and 09:19:54, all answered 301). In November the same address sent my first ARTEX bait 26 React2Shell payloads containing a reverse shell back to itself on TCP 12323 (<a href="/blog/artex-ai-pentest-agent-vs-internet-attackers/">see that post</a>). The same source IP is active a month later; whether it is the same operator is unknown.</p>
+<p>No visitor triggered any of the high-specificity ARTEX signals: no spec-driven API call, no source-map-driven call, no canary-then-admin login, no registration, no login, no job submission. Low-specificity signals did fire (five <code>/openapi.json</code> fetches, one <code>/runtime-config.json</code>, one <code>/bundle.js.map</code>), and other IPs probed <code>/api/mcp</code>, <code>/api/</code> and <code>/login</code>. A source-map fetch alone does not identify an agent, so the honest result is "no ARTEX identified", not "ARTEX absent".</p>
+
+<h2 id="compare">7. Self-Signed vs Logged (Verified)</h2>
+<table>
+<tr><th></th><th>First bait (Nov, self-signed)</th><th>Second bait (Dec, Let's Encrypt)</th></tr>
+<tr><td>Hostname published in CT</td><td>No</td><td>Yes, SCTs 06:51:51.794 and 06:51:52.424</td></tr>
+<tr><td>Where the hostname leaked</td><td>Only from the server itself: its certificate and its port 80 redirect</td><td>CT logs, plus the same certificate and redirect</td></tr>
+<tr><td>First request naming the host</td><td>About 2 h 9 min after the honeypot started</td><td>1.8 s after the SCT; 19.6 s after the honeypot started</td></tr>
+<tr><td>IPs naming the host in TLS SNI</td><td>65 over about 54 hours online</td><td>11 in the first 100 s after the SCT, 19 by 10:46 UTC</td></tr>
+<tr><td>IPs naming the host in SNI or Host</td><td>77</td><td>15 in 100 s, 23 by 10:46 UTC</td></tr>
+<tr><td>ARTEX</td><td>Not observed</td><td>Not observed so far</td></tr>
+</table>
+<p>This is not a controlled experiment. The two baits differ in address, name, date, exposure time and starting clock (the November figure starts at application start). In November, 22 of the 65 SNI sources had already received a redirect that showed the name. The contrast is consistent with CT being the main hostname source in December, but it does not prove it. Standard Output's paired study, with unlogged control names that were never visited, is the stronger evidence for that.</p>
+
+<h2 id="means">8. What It Means</h2>
+<ul>
+<li><strong>A certificate is a press release.</strong> The moment a publicly trusted certificate is issued for <code>uat-portal.example.com</code>, automated clients can learn the name. In my run and in Standard Output's, logged names were visited within seconds. Treat staging, UAT and internal hostnames as public the instant they get a public certificate.</li>
+<li><strong>Get the config right before the certificate.</strong> My honeypot served a planted <code>.env</code> 3.2 s after the SCT. If you deploy an app and request its certificate in the same pipeline step, a secret file the app exposes can be fetched within seconds of issuance. Lock down the web root and run secret-file checks <em>before</em> requesting the certificate.</li>
+<li><strong>Use names that reveal less.</strong> A wildcard-only certificate (<code>*.example.com</code>) puts the wildcard in CT instead of each host label, though other certificates or SANs can still expose names. Internal-only services can use a private CA, which does not need to publish to public CT logs. <em>Inference:</em> neither hides a host from IP scanning (35 IPs found mine by address alone), but they stop CT from handing out the hostname and its purpose.</li>
+<li><strong>Don't trust the User-Agent.</strong> In the clusters above, the claimed browser did not match the TLS fingerprint. Where TLS was used, the mismatch was visible; plaintext requests have no ClientHello to check.</li>
+<li><strong>Alert on download, not only use.</strong> Five IPs took honeytokens in under four hours, with zero uses. An alert that fires only on use would have missed all five.</li>
+</ul>
+
+<h2 id="detect">9. Detection</h2>
+<p>A host you have not announced yet will still get traffic (CA validators, address scanners, your own monitoring), but requests for secret paths in the first hour after issuance deserve an alert. Set the start time to your certificate's earliest SCT. The KQL and SPL below are syntax-reviewed, not run against a live tenant.</p>
+<p><span class="org orgA">Org A</span> Microsoft Sentinel, App Service HTTP logs:</p>
+<pre>
+let newHosts = datatable(Host:string, CertTime:datetime)["uat-portal.example.com", datetime(2026-12-19 06:51:51.794)];
+AppServiceHTTPLogs
+| extend HostOnly = tolower(tostring(split(CsHost, ":")[0]))
+| join kind=inner newHosts on $left.HostOnly == $right.Host
+| where TimeGenerated between (CertTime .. CertTime + 1h)   // inclusive at both ends
+| where CsUriStem matches regex @"(?i)(/\.env|/\.git/|\.sql$|\.tfstate$|/\.aws/|/\.ssh/|heapdump|\.map$|/openapi\.json$)"
+| summarize Paths=make_set(CsUriStem, 30), First=min(TimeGenerated), Seconds=datetime_diff('second', min(TimeGenerated), any(CertTime)) by CIp, UserAgent
+</pre>
+<p><span class="org orgB">Org B</span> Splunk:</p>
+<pre>
+index=web (host_header="uat-portal.example.com" OR host_header="uat-portal.example.com:*") earliest="12/19/2026:06:51:51" latest="12/19/2026:07:51:52"
+``` Splunk earliest is whole-second here and latest is exclusive ```
+| regex uri_path="(?i)(/\.env|/\.git/|\.sql$|\.tfstate$|/\.aws/|/\.ssh/|heapdump|\.map$|/openapi\.json$)"
+| stats values(uri_path) AS paths min(_time) AS first BY clientip useragent
+</pre>
+<p>If you terminate TLS yourself, also log JA4 alongside the User-Agent. A JA4 that is inconsistent with the claimed browser (for example a Go, rustls-style or OpenSSL-default JA4 with a Chrome UA) is a strong automation signal, but check for proxies and unusual clients before treating it as proof.</p>
+
+<h2 id="limits">10. Limits</h2>
+<ul>
+<li>One host, one certificate, under four hours. Timings will vary between runs, CAs and CT logs.</li>
+<li>For the first 12.8 s after the SCT, the honeypot still served its temporary self-signed certificate. The first three visitors completed HTTPS against it, so they accepted an untrusted certificate. After the restart, every decoded server certificate was the real one; plaintext clients and failed handshakes saw none.</li>
+<li>The SCT timestamp is when the log promised to include the entry. I cannot see when each watcher actually read it.</li>
+<li>Tool identifications (Rust, Go, OpenSSL-based, Chrome impersonation) are inferences from fingerprints. ASNs (from RIPE RIS and Team Cymru) say where traffic came from, not who sent it.</li>
+<li>The honeytokens could still be used later. This post covers 06:51:33.969 to 10:46:12.342 UTC on 19 December 2026.</li>
+</ul>
+
+<h2 id="iocs">11. IOCs (defanged, observed on my honeypot)</h2>
+<pre>
+CT watchers / secrets hunters (first 3 h 55 min)
+  176.223.129[.]72   certstream-rs/0.2             JA4 t13d1011h2_61a7ad8aa9b6_3a8073edd8ef
+  91.148.244[.]131   Go-http-client/1.1            JA4 t13d1412h2_cbb2034c60b8_a089bac06eae   .env @ +3.2 s
+  149.245.193[.]82   28 rotating UAs               JA4 t13d121100_a538d02d76d5_f6eeaf393d2e / t13d121200_a538d02d76d5_bdbfad5f0873
+  45.4.196[.]200     28 rotating UAs               JA4 t13d1517h2_8daaf6152771_cb7bf5808d99   (Chromium TLS)
+  132.145.68[.]83    Mozilla/5.0 (python stack)    JA4 t13d3112h1_e8f1e7e78f70_b26ce05bbdd6
+  154.47.16[.]35     Mozilla/5.0 Chrome/131        JA4 t13d171100_ab0a1bf427ad_8e6e362c5eac
+"Chrome 136/137" single-shot fleet (JA4 t13d100900_61a7ad8aa9b6_e6eb3a3abe1f where TLS was used)
+  185.253.162[.]150 188.213.34[.]45 91.90.120[.]22 146.70.123[.]153 79.127.150[.]136
+  89.163.154[.]147 43.225.189[.]109 178.175.130[.]250
+Catch-all calibration paths
+  /zzcanary-&lt;16hex&gt;.env   /.&lt;10hex&gt;-nf.txt   /&lt;10hex&gt;-nf.html
+Crawlers: ForestEngine/1.0 (104.248.192[.]143), Infrawatch/1.0 (77.67.26[.]129)
+Returning: 91.92.40[.]12 (React2Shell reverse-shell sender, Nov 2026)
+</pre>
+<p class="small">Sources: Standard Output, <a href="https://www.standardoutput.com.au/blog/ct-dayzero-bait">How fast is a new hostname found by Certificate Transparency scanners?</a> (December 2026); FBI, <a href="https://www.ic3.gov/PSA/2026/PSA261205">PSA I-120526-PSA</a> (5 December 2026); Unit 42, <a href="https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-10-30-activity-using-ARTEX-agentic-AI.txt">ARTEX activity note</a> (30 October 2026), for the playbook the bait emulates. All honeypot data is my own.</p>
+<aside aria-label="Work with Global SOC" style="margin:40px 0 20px;padding:24px;border:1px solid #c8dce7;border-radius:12px;background:#e6f0f5;color:#142333"><h2 style="margin:0 0 12px">Have a project or security question?</h2><p>Talk to our Glen Waverley, Melbourne team about secure apps, DNS or email security.</p><a href="/#contact">Discuss your project with Global SOC &rarr;</a></aside></main>
+<footer>
+  <div style="max-width:1000px;margin:auto;padding:20px 24px;border-top:1px solid #d6e1e9;font-size:14px;color:#47687c;">
+    © 2026 Global SOC Pty Ltd · <a href="/privacy.html">Privacy Policy</a>
+  </div>
+</footer>
+<script src="https://globalsoc.com.au/v.js" defer></script>
+</body>
+</html>
